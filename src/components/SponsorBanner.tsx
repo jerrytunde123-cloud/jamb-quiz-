@@ -23,8 +23,7 @@ export function SponsorBanner({
         target="_blank"
         rel="noopener noreferrer sponsored"
       >
-        <span className="sponsor-tag">Sponsored</span>
-        <span className="sponsor-text">
+          <span className="sponsor-text">
           <span className="sponsor-copy">{copy}</span>
           <span className="sponsor-sub">{subline}</span>
         </span>
