@@ -410,7 +410,10 @@ export async function getAdminStats(): Promise<AdminStats> {
       }),
     };
   } catch (err) {
-    console.error("[admin] getAdminStats error:", err);
+    console.error(
+      "[admin] getAdminStats error:",
+      err instanceof Error ? err.message : err
+    );
     return {
       totalAttempts: 0,
       totalComments: 0,

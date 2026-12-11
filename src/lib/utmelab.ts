@@ -231,7 +231,10 @@ export async function fetchBankVersion(forceRefresh = false): Promise<BankVersio
         [BANK_VERSION_KEY, JSON.stringify(info)]
       );
     } catch (err) {
-      console.warn("[cache] failed to save bank_version to db:", err);
+      console.warn(
+        "[cache] failed to save bank_version to db:",
+        err instanceof Error ? err.message : err
+      );
     }
 
     return info;
@@ -265,7 +268,10 @@ async function loadSubjectsFromDb(): Promise<SubjectSummary[] | null> {
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
   } catch (err) {
-    console.warn("[cache] failed to read subjects from db:", err);
+    console.warn(
+      "[cache] failed to read subjects from db:",
+      err instanceof Error ? err.message : err
+    );
   }
   return null;
 }
@@ -292,7 +298,10 @@ async function persistSubjectsToCaches(subjects: SubjectSummary[]): Promise<void
       [CACHE_KEY, json]
     );
   } catch (err) {
-    console.warn("[cache] failed to save subjects to db:", err);
+    console.warn(
+      "[cache] failed to save subjects to db:",
+      err instanceof Error ? err.message : err
+    );
   }
 
   try {
@@ -510,7 +519,10 @@ export async function fetchPassage(id: string): Promise<PublicPassage | null> {
       passageCache.set(id, { at: Date.now(), passage });
       return passage;
     } catch (err) {
-      console.warn(`[utmelab] failed to fetch passage ${id}:`, err);
+      console.warn(
+        `[utmelab] failed to fetch passage ${id}:`,
+        err instanceof Error ? err.message : err
+      );
       return null;
     } finally {
       passageInFlight.delete(id);
@@ -781,7 +793,10 @@ async function loadSubjectPool(subject: SubjectSummary): Promise<QuestionPool> {
           [`pool_${subject.slug}`, JSON.stringify(toStore)]
         );
       } catch (err) {
-        console.warn(`[cache] could not save pool for ${subject.slug} to db:`, err);
+        console.warn(
+          `[cache] could not save pool for ${subject.slug} to db:`,
+          err instanceof Error ? err.message : err
+        );
       }
 
       return pool;

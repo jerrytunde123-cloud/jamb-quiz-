@@ -1,6 +1,7 @@
 "use client";
 
 import { useWhatsAppShare } from "@/hooks/useWhatsAppShare";
+import { trackShare } from "@/lib/client-tracking";
 import { OPTIONAL_CHANNEL } from "@/lib/constants";
 import { WhatsAppChannelLink } from "./WhatsAppChannelLink";
 
@@ -18,7 +19,7 @@ interface ShareButtonProps {
  * the phone. Desktop falls back to `wa.me`.
  */
 export function ShareButton({ subjectName, subjectSlug }: ShareButtonProps) {
-  const { shareUrl } = useWhatsAppShare({ subjectName, subjectSlug });
+  const { shareUrl, shareText } = useWhatsAppShare({ subjectName, subjectSlug });
 
   return (
     <div
@@ -48,6 +49,14 @@ export function ShareButton({ subjectName, subjectSlug }: ShareButtonProps) {
           gap: 8,
         }}
         href={shareUrl()}
+        onClick={() =>
+          trackShare({
+            platform: "whatsapp",
+            subject: subjectSlug,
+            kind: "subject",
+            message: shareText(),
+          })
+        }
         rel="noopener noreferrer"
         suppressHydrationWarning
       >

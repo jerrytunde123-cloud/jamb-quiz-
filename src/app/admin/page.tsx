@@ -4,9 +4,11 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAdminStats, getSubjects, revalidateQuestionBank } from "@/lib/quiz";
+import { getAdminInsights } from "@/lib/analytics";
 import { getSubjectIcon } from "@/lib/subjects";
 import { isValidAdminKey } from "@/lib/auth";
 import { AdminShareLinks } from "@/components/AdminShareLinks";
+import { AdminInsights } from "@/components/AdminInsights";
 
 export const dynamic = "force-dynamic";
 
@@ -97,7 +99,11 @@ export default async function AdminPage({ searchParams }: Props) {
     );
   }
 
-  const [subjects, stats] = await Promise.all([getSubjects(), getAdminStats()]);
+  const [subjects, stats, insights] = await Promise.all([
+    getSubjects(),
+    getAdminStats(),
+    getAdminInsights(),
+  ]);
 
   return (
     <>
@@ -302,6 +308,8 @@ export default async function AdminPage({ searchParams }: Props) {
             </div>
           </div>
         )}
+
+        <AdminInsights insights={insights} subjects={subjects} />
 
         {stats && stats.subjectAttempts.length > 0 && (
           <section style={{ marginBottom: 30 }}>

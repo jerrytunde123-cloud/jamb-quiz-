@@ -18,6 +18,7 @@ import { getHypeResult } from "@/lib/hype";
 import { recordPracticeDay, getStreakInfo } from "@/lib/streak";
 import { useMounted } from "@/lib/use-mounted";
 import { whatsappShareHref } from "@/lib/whatsapp";
+import { trackShare } from "@/lib/client-tracking";
 import { RichText } from "./RichText";
 import { Comments } from "./Comments";
 import { WhatsAppGate } from "./WhatsAppGate";
@@ -434,6 +435,14 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
             <a
               className="btn-wa"
               href={whatsappShareHref(shareText)}
+              onClick={() =>
+                trackShare({
+                  platform: "whatsapp",
+                  subject: slug,
+                  kind: "result",
+                  message: shareText,
+                })
+              }
               rel="noopener noreferrer"
               suppressHydrationWarning
               style={{ margin: 0, flex: "1 1 200px", maxWidth: 260 }}
@@ -445,6 +454,14 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
               href={`https://t.me/share/url?url=${encodeURIComponent(
                 shareUrl
               )}&text=${encodeURIComponent(shareText)}`}
+              onClick={() =>
+                trackShare({
+                  platform: "telegram",
+                  subject: slug,
+                  kind: "result",
+                  message: shareText,
+                })
+              }
               target="_blank"
               rel="noopener noreferrer"
               style={{

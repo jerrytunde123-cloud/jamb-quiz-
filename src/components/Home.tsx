@@ -13,6 +13,7 @@ import {
 } from "@/lib/gate-storage";
 import { getStreakInfo } from "@/lib/streak";
 import { useMounted } from "@/lib/use-mounted";
+import { trackShare } from "@/lib/client-tracking";
 import { WhatsAppGate } from "./WhatsAppGate";
 
 export interface SubjectRow {
@@ -145,10 +146,14 @@ export function Home({ subjects }: { subjects: SubjectRow[] }) {
     const url = `${window.location.origin}/s/${encodeURIComponent(slug)}`;
     try {
       await navigator.clipboard.writeText(url);
+      trackShare({ platform: "copy", subject: slug, kind: "subject" });
       setCopiedSlug(slug);
       setTimeout(() => setCopiedSlug(null), 1500);
     } catch {
-      window.prompt("Copy this link:", url);
+      const copied = window.prompt("Copy this link:", url);
+      if (copied !== null) {
+        trackShare({ platform: "copy", subject: slug, kind: "subject" });
+      }
     }
   }
 

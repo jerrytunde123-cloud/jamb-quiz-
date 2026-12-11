@@ -86,10 +86,13 @@ src/
       like/[subject]/           # POST increment the like counter
       comments/                 # POST add a comment
       comments/[subject]/       # GET  list comments
+      track/                    # POST page-view + share analytics beacon
   components/                   # client components (Home, Quiz, Comments, RichText)
   lib/
     turso.ts                    # database access (Turso Cloud or local libSQL)
     quiz.ts                     # quiz domain logic — sessions, grading, leaderboard
+    analytics.ts                # traffic + share analytics queries
+    client-tracking.ts          # browser helpers for the analytics beacon
     utmelab.ts                  # UTME Lab question API client
     auth.ts                     # Admin key guard
     types.ts                    # shared domain types
@@ -188,6 +191,9 @@ The admin dashboard at `/admin` is protected by `ADMIN_KEY` from the environment
 
 * `ADMIN_KEY` — Secret password string to view operations and statistics dashboard.
 * The admin dashboard shows: total attempts recorded, live subjects, total likes, comments, cached question pools in database, and a table of the most practiced subjects with average scores.
+* A traffic panel shows overall page views and unique visitors, today/7-day/30-day totals, a per-day breakdown for the last 30 days, and the busiest pages.
+* A shares panel counts WhatsApp, Telegram and copied-link actions per subject, and a comments panel lists the latest comments from every subject.
+* Page views and share clicks are written to the `page_views` and `shares` tables. The tables are created automatically on first use; run `npm run db:migrate` to add them ahead of time.
 
 ---
 
