@@ -2,6 +2,11 @@
 
 import { useCallback, useState, useEffect, useRef } from "react";
 import type { Channel } from "@/lib/constants";
+import {
+  loadChannelStates,
+  saveChannelStates,
+  clearChannelStates,
+} from "@/lib/gate-storage";
 
 type ChannelStatus = "idle" | "pending" | "done";
 
@@ -104,16 +109,35 @@ export function useWhatsAppChannel(): UseWhatsAppChannelReturn {
  * Manages all channel states internally.
  */
 export function useWhatsAppChannels(channels: readonly Channel[]) {
-  // Lazy initialization - build initial state from channels array
+  // Lazy initialization - build initial state from channels array and restore
+  // any join progress that was saved before a page navigation.
   const [channelStates, setChannelStates] = useState<
     Record<string, { status: ChannelStatus; secondsLeft: number }>
   >(() => {
+    const stored = loadChannelStates();
     const initial: Record<string, { status: ChannelStatus; secondsLeft: number }> = {};
     channels.forEach((c) => {
-      initial[c.id] = { status: "idle", secondsLeft: 0 };
+      const saved = stored[c.id];
+      // "pending" means the visitor left to join and came back via a full
+      // page load, so treat it as joined.
+      const status: ChannelStatus =
+        saved === "done" || saved === "pending" ? "done" : "idle";
+      initial[c.id] = { status, secondsLeft: 0 };
     });
     return initial;
   });
+
+  // Persist join progress so a page reload (e.g. the channel-link browser
+  // fallback) comes back to the same gate instead of starting over.
+  useEffect(() => {
+    const stored: Record<string, "pending" | "done"> = {};
+    Object.entries(channelStates).forEach(([id, state]) => {
+      if (state.status === "pending" || state.status === "done") {
+        stored[id] = state.status;
+      }
+    });
+    saveChannelStates(stored);
+  }, [channelStates]);
 
   const timersRef = useRef<Record<string, ReturnType<typeof setInterval>>>({});
   const pendingRef = useRef<Set<string>>(new Set());
@@ -161,6 +185,14 @@ export function useWhatsAppChannels(channels: readonly Channel[]) {
 
   const joinChannel = useCallback(
     (channelId: Channel["id"]) => {
+      // Save immediately (before any navigation) so a reload while the visitor
+      // is away still knows this channel was opened.
+      const stored = loadChannelStates();
+      if (stored[channelId] !== "done" && stored[channelId] !== "pending") {
+        stored[channelId] = "pending";
+        saveChannelStates(stored);
+      }
+
       setChannelStates((prev) => {
         const current = prev[channelId];
         if (current && (current.status === "pending" || current.status === "done")) {
@@ -196,6 +228,7 @@ export function useWhatsAppChannels(channels: readonly Channel[]) {
     Object.values(timersRef.current).forEach((t) => clearInterval(t));
     timersRef.current = {};
     pendingRef.current.clear();
+    clearChannelStates();
     setChannelStates((prev) => {
       const next = { ...prev };
       Object.keys(next).forEach((k) => {

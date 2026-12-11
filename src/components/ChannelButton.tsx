@@ -1,6 +1,7 @@
 "use client";
 
 import type { Channel } from "@/lib/constants";
+import { WhatsAppChannelLink } from "./WhatsAppChannelLink";
 
 interface ChannelButtonProps {
   channel: Channel & {
@@ -11,44 +12,33 @@ interface ChannelButtonProps {
 }
 
 /**
- * Individual channel button. Uses native <a> href for deep linking - no preventDefault!
- * On mobile, the href should be the whatsapp:// deep link for direct app opening.
+ * Individual channel button. Tracks the join and opens the WhatsApp app
+ * chooser on phones (WhatsApp / WhatsApp Business / browser).
  */
 export function ChannelButton({ channel, onJoin }: ChannelButtonProps) {
-  const { id, label, icon, href, deepLinkCode, status, secondsLeft } = channel;
+  const { id, label, icon, href, status, secondsLeft } = channel;
   const isDone = status === "done";
   const isPending = status === "pending";
 
-  // Determine the correct href based on device
-  // On mobile, use deep link; on desktop, use web URL
-  const getHref = () => {
-    // iOS Safari does not reliably open the custom whatsapp:// scheme from a
-    // tap. Use the https channel URL (a universal link) on every device so the
-    // WhatsApp app opens when installed and falls back to the web page otherwise.
-    return href;
-  };
-
-  // Handle click - only for tracking join state, don't prevent default
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (isDone || isPending) {
       e.preventDefault();
       return;
     }
     onJoin(id);
-    // Let the native <a href> handle navigation - no preventDefault!
+    // WhatsAppChannelLink opens its app chooser after this handler.
   };
 
   return (
-    <a
-      key={id}
+    <WhatsAppChannelLink
       id={id + "Btn"}
       className={`btn-wa ${isDone ? "done" : ""} ${isPending ? "pending" : ""}`}
-      href={getHref()}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       onClick={handleClick}
-      aria-label={isDone ? `Joined ${label}` : `Join ${label}`}
-      aria-disabled={isDone || isPending}
+      ariaLabel={isDone ? `Joined ${label}` : `Join ${label}`}
+      ariaDisabled={isDone || isPending}
     >
       <i className={icon} aria-hidden="true" />
       <span>{label}</span>
@@ -61,6 +51,6 @@ export function ChannelButton({ channel, onJoin }: ChannelButtonProps) {
           ✓
         </span>
       ) : null}
-    </a>
+    </WhatsAppChannelLink>
   );
 }

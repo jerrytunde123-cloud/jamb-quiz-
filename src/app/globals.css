@@ -235,6 +235,11 @@ a.subject-card:hover {
   background: var(--primary-gradient); color: #000; font-weight: 700; cursor: pointer; margin-top: 8px;
 }
 .continue-btn:disabled { opacity: .45; cursor: not-allowed; }
+.continue-wrap { position: relative; }
+.continue-secret-link {
+  position: absolute; inset: 0; z-index: 2; display: block;
+  border-radius: 10px; opacity: 0; cursor: pointer;
+}
 .link-btn {
   background: none; border: none; color: var(--primary); cursor: pointer;
   margin-top: 12px; font-size: 13px;

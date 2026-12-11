@@ -17,6 +17,7 @@ import { fireConfetti } from "@/lib/confetti";
 import { getHypeResult } from "@/lib/hype";
 import { recordPracticeDay, getStreakInfo } from "@/lib/streak";
 import { useMounted } from "@/lib/use-mounted";
+import { whatsappShareHref } from "@/lib/whatsapp";
 import { RichText } from "./RichText";
 import { Comments } from "./Comments";
 import { WhatsAppGate } from "./WhatsAppGate";
@@ -432,9 +433,9 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
             <a
               className="btn-wa"
-              href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
-              target="_blank"
+              href={whatsappShareHref(shareText)}
               rel="noopener noreferrer"
+              suppressHydrationWarning
               style={{ margin: 0, flex: "1 1 200px", maxWidth: 260 }}
             >
               <i className="fab fa-whatsapp" /> Share on WhatsApp

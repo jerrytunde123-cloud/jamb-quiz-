@@ -1,5 +1,5 @@
 import dns from "node:dns";
-import { createClient, type Client } from "@libsql/client";
+import type { Client } from "@libsql/client";
 
 // Ensure IPv4 first if environment has IPv6 routing/NAT64 quirks
 if (typeof dns?.setDefaultResultOrder === "function") {
@@ -35,10 +35,39 @@ const authToken = process.env.TURSO_AUTH_TOKEN;
 
 const isLocal = url.startsWith("file:") || url === "";
 
-const client: Client = createClient({
-  url: url || "file:./dev.db",
-  authToken,
-});
+/**
+ * Termux/Android has no native `libsql` binding. Use the pure-JS HTTP client
+ * for remote databases and a rejecting stub for local files so callers can
+ * fall back to the disk cache instead of crashing at import time.
+ * Everywhere else (Linux/macOS/Windows) the normal native client is used.
+ */
+function createDatabaseClient(databaseUrl: string, token?: string): Client {
+  if (process.platform === "android") {
+    if (isLocal) {
+      const unavailable = async () => {
+        throw new Error("libsql native binding is unavailable on Android");
+      };
+      return {
+        execute: unavailable,
+        batch: unavailable,
+        transaction: unavailable,
+        close: () => {},
+        closed: false,
+        protocol: "file",
+      } as unknown as Client;
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { createClient } = require("@libsql/client/http") as typeof import("@libsql/client");
+    return createClient({ url: databaseUrl, authToken: token });
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { createClient } = require("@libsql/client") as typeof import("@libsql/client");
+  return createClient({ url: databaseUrl, authToken: token });
+}
+
+const client: Client = createDatabaseClient(url || "file:./dev.db", authToken);
 
 /** True when a real (remote) database is configured. */
 export const isConfigured = Boolean(url) && !isLocal;

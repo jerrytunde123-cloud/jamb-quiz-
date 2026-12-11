@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { getSubjects } from "@/lib/quiz";
 import { Home } from "@/components/Home";
+import { WhatsAppChannelLink } from "@/components/WhatsAppChannelLink";
 
 export const dynamic = "force-dynamic";
 
@@ -30,14 +31,14 @@ export default async function Page() {
           </div>
         </div>
         <nav className="socials">
-          <a
+          <WhatsAppChannelLink
             href="https://whatsapp.com/channel/0029VbChP246LwHsgqriNd3t"
             target="_blank"
             rel="noopener"
             className="wa"
           >
             <i className="fab fa-whatsapp" /> Main Channel
-          </a>
+          </WhatsAppChannelLink>
           <a
             href="https://t.me/freewassceditto"
             target="_blank"

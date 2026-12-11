@@ -23,3 +23,13 @@ export const OPTIONAL_CHANNEL = {
 
 export type ChannelId = (typeof CHANNELS)[number]["id"];
 export type Channel = (typeof CHANNELS)[number];
+
+/**
+ * Community channel opened by the hidden link attached to the
+ * "Continue to Quiz" button. Users are taken here to join Telegram before
+ * the quiz unlocks.
+ */
+export const TELEGRAM_CHANNEL = {
+  label: "Join Telegram Channel",
+  href: "https://t.me/freewassceditto",
+} as const;

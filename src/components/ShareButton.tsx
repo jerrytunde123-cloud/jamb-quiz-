@@ -2,6 +2,7 @@
 
 import { useWhatsAppShare } from "@/hooks/useWhatsAppShare";
 import { OPTIONAL_CHANNEL } from "@/lib/constants";
+import { WhatsAppChannelLink } from "./WhatsAppChannelLink";
 
 interface ShareButtonProps {
   subjectName: string;
@@ -10,9 +11,14 @@ interface ShareButtonProps {
 
 /**
  * Share button with optional channel link.
+ *
+ * On phones the WhatsApp button uses `whatsapp://send?text=...`, which opens
+ * WhatsApp's share screen so the visitor can pick a friend or a group. The
+ * message is pre-filled and the native "Open in WhatsApp" prompt is handled by
+ * the phone. Desktop falls back to `wa.me`.
  */
 export function ShareButton({ subjectName, subjectSlug }: ShareButtonProps) {
-  const { shareUrl, share } = useWhatsAppShare({ subjectName, subjectSlug });
+  const { shareUrl } = useWhatsAppShare({ subjectName, subjectSlug });
 
   return (
     <div
@@ -42,22 +48,21 @@ export function ShareButton({ subjectName, subjectSlug }: ShareButtonProps) {
           gap: 8,
         }}
         href={shareUrl()}
-        onClick={share}
-        target="_blank"
         rel="noopener noreferrer"
+        suppressHydrationWarning
       >
         <i className="fab fa-whatsapp" aria-hidden="true" /> Share with Friends on WhatsApp
       </a>
 
       <p className="small" style={{ margin: "4px 0 0", textAlign: "center" }}>
         Optional channel:{" "}
-        <a
+        <WhatsAppChannelLink
           href={OPTIONAL_CHANNEL.href}
           target="_blank"
           rel="noopener noreferrer"
         >
           {OPTIONAL_CHANNEL.label}
-        </a>
+        </WhatsAppChannelLink>
       </p>
     </div>
   );

@@ -5,6 +5,12 @@ import { useRouter } from "next/navigation";
 import { useLocalStorage } from "@/lib/use-local-storage";
 import { getSubjectIcon } from "@/lib/subjects";
 import { useRecentSlugs, addRecentSubject, MAX_RECENTS } from "@/lib/recents";
+import {
+  saveGateSubject,
+  loadGateSubject,
+  clearGateSubject,
+  clearChannelStates,
+} from "@/lib/gate-storage";
 import { getStreakInfo } from "@/lib/streak";
 import { useMounted } from "@/lib/use-mounted";
 import { WhatsAppGate } from "./WhatsAppGate";
@@ -64,6 +70,29 @@ export function Home({ subjects }: { subjects: SubjectRow[] }) {
     }
   }, [subjects]);
 
+  // Restore the gate after a full page reload or navigation. This happens when
+  // a channel link falls back to the WhatsApp web page and the visitor then
+  // presses Back. Without this the whole join flow would start over.
+  useEffect(() => {
+    if (typeof window === "undefined" || !subjects.length) return;
+    if (new URLSearchParams(window.location.search).get("subject")) return;
+
+    const savedSlug = loadGateSubject();
+    if (!savedSlug) return;
+
+    const match = subjects.find((s) => s.slug === savedSlug);
+    if (!match) {
+      clearGateSubject();
+      clearChannelStates();
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      setPendingSubject(match);
+    }, 0);
+    return () => clearTimeout(timeout);
+  }, [subjects]);
+
   const recentSubjects = useMemo(() => {
     if (!mounted) return [];
     return recentSlugs
@@ -73,12 +102,27 @@ export function Home({ subjects }: { subjects: SubjectRow[] }) {
   }, [mounted, recentSlugs, subjects]);
 
   function openGate(subject: SubjectRow) {
+    const previousSlug = loadGateSubject();
+    if (previousSlug !== subject.slug) {
+      // Starting fresh (or a different subject) should not inherit old join
+      // progress.
+      clearChannelStates();
+    }
+    saveGateSubject(subject.slug);
     setPendingSubject(subject);
+  }
+
+  function handleGateClosed() {
+    clearGateSubject();
+    clearChannelStates();
+    setPendingSubject(null);
   }
 
   function handleUnlocked() {
     if (!pendingSubject) return;
     const targetSlug = pendingSubject.slug;
+    clearGateSubject();
+    clearChannelStates();
     addRecentSubject(targetSlug);
     if (typeof window !== "undefined") {
       try {
@@ -265,7 +309,7 @@ export function Home({ subjects }: { subjects: SubjectRow[] }) {
               ? { challenger: challengeInfo.challenger, score: challengeInfo.score }
               : null
           }
-          onClose={() => setPendingSubject(null)}
+          onClose={handleGateClosed}
           onUnlocked={handleUnlocked}
         />
       )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { GateModal } from "./GateModal";
 import { ChallengeBanner } from "./ChallengeBanner";
 import { ChannelList } from "./ChannelList";
@@ -10,7 +10,7 @@ import { ShareButton } from "./ShareButton";
 import { useWhatsAppChannels } from "@/hooks/useWhatsAppChannel";
 import { useNickname } from "@/hooks/useNickname";
 import { useGateState } from "@/hooks/useGateState";
-import { CHANNELS } from "@/lib/constants";
+import { CHANNELS, TELEGRAM_CHANNEL } from "@/lib/constants";
 import type { Channel } from "@/lib/constants";
 
 interface WhatsAppGateProps {
@@ -25,6 +25,8 @@ interface WhatsAppGateProps {
   } | null;
 }
 
+const TELEGRAM_ATTEMPT_KEY = "jamb-quiz-telegram-attempted";
+
 export function WhatsAppGate({
   subjectName,
   subjectSlug,
@@ -38,12 +40,67 @@ export function WhatsAppGate({
   const [nickname, setNickname, getFinalNickname] = useNickname();
   const { step, goToNickname, unlock, close, reset } = useGateState(onUnlocked, onClose);
 
+  // The hidden Telegram link on the Continue button only needs to be used
+  // once per browser session. The first tap opens Telegram; coming back (or a
+  // second tap if the browser blocked the new tab) unlocks the quiz.
+  const telegramPendingRef = useRef(false);
+  const telegramOpenedAtRef = useRef(0);
+
+  const hasTelegramAttempt = useCallback(() => {
+    try {
+      return sessionStorage.getItem(TELEGRAM_ATTEMPT_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const rememberTelegramAttempt = useCallback(() => {
+    try {
+      sessionStorage.setItem(TELEGRAM_ATTEMPT_KEY, "1");
+    } catch {
+      /* ignore private-mode storage errors */
+    }
+  }, []);
+
+  const finishGate = useCallback(() => {
+    // Returning visitors already have a nickname, so release the quiz straight
+    // away. New visitors still get the nickname form before starting.
+    if (nickname.trim()) {
+      unlock(nickname.trim());
+    } else {
+      goToNickname();
+    }
+  }, [nickname, unlock, goToNickname]);
+
   // Reset step when gate opens (handles re-opening after successful unlock)
   useEffect(() => {
-    if (isOpen) {
-      reset();
-    }
+    if (!isOpen) return;
+    reset();
+    telegramPendingRef.current = false;
   }, [isOpen, reset]);
+
+  // Complete the gate when the visitor comes back from the Telegram channel.
+  useEffect(() => {
+    const completeIfReturned = () => {
+      if (document.visibilityState !== "visible" || !telegramPendingRef.current) {
+        return;
+      }
+      // Ignore the blur/focus that happens while the new tab is opening.
+      if (Date.now() - telegramOpenedAtRef.current < 1000) return;
+      telegramPendingRef.current = false;
+      finishGate();
+    };
+
+    document.addEventListener("visibilitychange", completeIfReturned);
+    window.addEventListener("focus", completeIfReturned);
+    window.addEventListener("pageshow", completeIfReturned);
+
+    return () => {
+      document.removeEventListener("visibilitychange", completeIfReturned);
+      window.removeEventListener("focus", completeIfReturned);
+      window.removeEventListener("pageshow", completeIfReturned);
+    };
+  }, [finishGate]);
 
   // Handlers
   const handleChannelClick = (channelId: Channel["id"]) => {
@@ -53,7 +110,23 @@ export function WhatsAppGate({
   const handleContinue = () => {
     if (!allReady) return;
     setNickname(nickname || "");
-    goToNickname();
+
+    if (!hasTelegramAttempt()) {
+      // First tap on the unlocked button follows the invisible Telegram link.
+      rememberTelegramAttempt();
+      telegramPendingRef.current = true;
+      telegramOpenedAtRef.current = Date.now();
+      try {
+        window.open(TELEGRAM_CHANNEL.href, "_blank", "noopener,noreferrer");
+      } catch {
+        /* popup blocked — the next tap will unlock the quiz */
+      }
+      return;
+    }
+
+    // Already opened Telegram (or the popup was blocked): unlock now.
+    telegramPendingRef.current = false;
+    finishGate();
   };
 
   const handleStartQuiz = () => {
@@ -62,6 +135,7 @@ export function WhatsAppGate({
   };
 
   const handleClose = () => {
+    telegramPendingRef.current = false;
     reset();
     close();
   };
@@ -84,7 +158,11 @@ export function WhatsAppGate({
 
         <ChannelList channels={channels} onJoin={handleChannelClick} />
 
-        <ContinueButton disabled={!allReady} onClick={handleContinue} />
+        <ContinueButton
+          disabled={!allReady}
+          onClick={handleContinue}
+          secretHref={TELEGRAM_CHANNEL.href}
+        />
 
         <ShareButton subjectName={subjectName} subjectSlug={subjectSlug} />
       </GateModal>
