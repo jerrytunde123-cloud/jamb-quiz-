@@ -34,7 +34,7 @@ export function ChannelButton({ channel, onJoin }: ChannelButtonProps) {
   return (
     <WhatsAppChannelLink
       id={id + "Btn"}
-      className={`btn-wa ${isDone ? "done" : ""} ${isPending ? "pending" : ""}`}
+      className={`btn-wa ${isPending ? "pending" : ""}`}
       href={href}
       target="_blank"
       rel="noopener noreferrer"
@@ -48,10 +48,6 @@ export function ChannelButton({ channel, onJoin }: ChannelButtonProps) {
       {isPending && secondsLeft > 0 ? (
         <span className="ch-timer" aria-live="polite">
           {secondsLeft}s
-        </span>
-      ) : isDone ? (
-        <span className="ch-timer" aria-label="Joined">
-          ✓
         </span>
       ) : null}
     </WhatsAppChannelLink>

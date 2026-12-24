@@ -13,7 +13,6 @@ import { useGateState } from "@/hooks/useGateState";
 import { CHANNELS, TELEGRAM_CHANNEL } from "@/lib/constants";
 import type { Channel } from "@/lib/constants";
 import {
-  getLocalDayKey,
   hasDailyUnlock,
   loadChannelStates,
   markDailyUnlock,
@@ -30,8 +29,6 @@ interface WhatsAppGateProps {
     score: string;
   } | null;
 }
-
-const TELEGRAM_ATTEMPT_KEY = "jamb-quiz-telegram-attempted";
 
 export function WhatsAppGate({
   subjectName,
@@ -57,27 +54,12 @@ export function WhatsAppGate({
     );
   }, []);
 
-  // The hidden Telegram link on the Continue button only needs to be used
-  // once per local day. The first tap opens Telegram; coming back (or a second
-  // tap if the browser blocked the new tab) unlocks the quiz.
+  // Every time the gate is opened, the first Continue tap opens the Telegram
+  // channel before starting. Coming back (or a second tap if the browser
+  // blocked the new tab) unlocks the quiz.
   const telegramPendingRef = useRef(false);
+  const telegramAttemptedRef = useRef(false);
   const telegramOpenedAtRef = useRef(0);
-
-  const hasTelegramAttempt = useCallback(() => {
-    try {
-      return sessionStorage.getItem(TELEGRAM_ATTEMPT_KEY) === getLocalDayKey();
-    } catch {
-      return false;
-    }
-  }, []);
-
-  const rememberTelegramAttempt = useCallback(() => {
-    try {
-      sessionStorage.setItem(TELEGRAM_ATTEMPT_KEY, getLocalDayKey());
-    } catch {
-      /* ignore private-mode storage errors */
-    }
-  }, []);
 
   const finishGate = useCallback(() => {
     if (!channelsJoinedToday()) {
@@ -112,6 +94,7 @@ export function WhatsAppGate({
     if (!isOpen) return;
     reset();
     telegramPendingRef.current = false;
+    telegramAttemptedRef.current = false;
   }, [isOpen, reset]);
 
   // Complete the gate when the visitor comes back from the Telegram channel.
@@ -151,17 +134,9 @@ export function WhatsAppGate({
     }
     setNickname(nickname || "");
 
-    // Already unlocked today: the gate stays visible for revisiting channels
-    // and sharing, but Continue proceeds straight to the quiz/mock.
-    if (hasDailyUnlock()) {
-      telegramPendingRef.current = false;
-      finishGate();
-      return;
-    }
-
-    if (!hasTelegramAttempt()) {
+    if (!telegramAttemptedRef.current) {
       // First tap on the unlocked button follows the invisible Telegram link.
-      rememberTelegramAttempt();
+      telegramAttemptedRef.current = true;
       telegramPendingRef.current = true;
       telegramOpenedAtRef.current = Date.now();
       try {
@@ -172,7 +147,8 @@ export function WhatsAppGate({
       return;
     }
 
-    // Already opened Telegram (or the popup was blocked): unlock now.
+    // Already opened Telegram for this gate (or the popup was blocked): unlock
+    // now.
     telegramPendingRef.current = false;
     finishGate();
   };
@@ -191,6 +167,7 @@ export function WhatsAppGate({
 
   const handleClose = () => {
     telegramPendingRef.current = false;
+    telegramAttemptedRef.current = false;
     reset();
     close();
   };
