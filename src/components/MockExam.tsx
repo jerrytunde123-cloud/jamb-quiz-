@@ -312,6 +312,14 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
     [submit]
   );
 
+  // Hide the bottom tab bar during an active exam so the sticky quiz controls
+  // have the full bottom edge of an Android screen.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.body.classList.toggle("arena-quiz-active", phase === "quiz");
+    return () => document.body.classList.remove("arena-quiz-active");
+  }, [phase]);
+
   // Wall-clock countdown: 20 minutes overall, 5 minutes per subject.
   useEffect(() => {
     if (phase !== "quiz") return;
@@ -462,22 +470,42 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
           }}
         />
 
-        <section className="mock-select">
-          <div className="assist-eyebrow">
-            <i className="fas fa-clipboard-check" /> JAMB MOCK MODE
+        <section className="mock-select arena-screen">
+          <div className="arena-hero">
+            <span className="arena-eyebrow">
+              <i className="fas fa-clipboard-check" /> JAMB Mock Mode
+            </span>
+            <h1>4-Subject Mock Exam</h1>
+            <p>
+              15 questions and 5 minutes per subject. Use of English is
+              compulsory — pick any 3 more subjects to build your CBT.
+            </p>
+            <div className="arena-stat-grid">
+              <div className="arena-stat">
+                <strong>4</strong>
+                <span>Subjects</span>
+              </div>
+              <div className="arena-stat">
+                <strong>60</strong>
+                <span>Questions</span>
+              </div>
+              <div className="arena-stat">
+                <strong>20</strong>
+                <span>Minutes</span>
+              </div>
+            </div>
           </div>
-          <h2 className="section-title">Build Your 4-Subject Mock Exam</h2>
-          <p className="muted mock-select-intro">
-            15 questions and 5 minutes per subject · 20 minutes total · randomised
-            every attempt. Use of English is compulsory; pick any 3 other
-            subjects.
-          </p>
 
           {!compulsorySubject ? (
-            <p className="error-text">
-              The subject catalogue is unavailable right now. Please refresh the
-              page or try again shortly.
-            </p>
+            <div className="arena-state-card">
+              <div className="arena-state-icon">
+                <i className="fas fa-triangle-exclamation" />
+              </div>
+              <h3>Subject catalogue unavailable</h3>
+              <p className="muted small">
+                Please refresh the page or try again shortly.
+              </p>
+            </div>
           ) : (
             <>
               <div className="mock-compulsory-card">
@@ -490,6 +518,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
                   />
                 </span>
                 <div className="mock-compulsory-copy">
+                  <span className="arena-step-label">Subject 1 · Locked in</span>
                   <h4>
                     {compulsorySubject.name}{" "}
                     <span className="pill-compulsory">Compulsory</span>
@@ -504,9 +533,15 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
               </div>
 
               <div className="section-head-row mock-pick-head">
-                <h3 className="section-title">
-                  Pick 3 more subjects ({selectedExtras.length}/3)
-                </h3>
+                <div>
+                  <span className="arena-step-label">Subjects 2–4</span>
+                  <h3 className="section-title">
+                    Pick 3 more subjects{" "}
+                    <span className="arena-count-pill">
+                      {selectedExtras.length}/3
+                    </span>
+                  </h3>
+                </div>
                 <span className="muted small">5 minutes each</span>
               </div>
 
@@ -546,16 +581,23 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
               </div>
 
               <div className="mock-start-row">
-                <div className="muted small">
-                  {canStart
-                    ? "Ready! 60 questions · 4 subjects · 20 minutes total."
-                    : `Choose ${remainingToPick} more subject${
-                        remainingToPick === 1 ? "" : "s"
-                      } to continue.`}
+                <div className="mock-start-copy">
+                  <strong>
+                    {canStart
+                      ? "Your mock is ready"
+                      : `Choose ${remainingToPick} more subject${
+                          remainingToPick === 1 ? "" : "s"
+                        }`}
+                  </strong>
+                  <span className="muted small">
+                    {canStart
+                      ? "60 questions · 4 subjects · 20 minutes total"
+                      : "Use of English is already included as subject 1."}
+                  </span>
                 </div>
                 <button
                   type="button"
-                  className="btn-primary"
+                  className="btn-primary mock-start-btn"
                   disabled={!canStart}
                   onClick={() => setGateOpen(true)}
                 >
@@ -577,14 +619,21 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
   /* ------------------------------ Loading ------------------------------ */
   if (phase === "loading") {
     return (
-      <section className="quiz-start" aria-busy="true" aria-live="polite">
-        <div className="skeleton skeleton-title" />
-        <div className="skeleton skeleton-line" />
-        <div className="skeleton skeleton-line short" />
-        <div className="skeleton skeleton-card" />
-        <p className="muted small" style={{ marginTop: 12 }}>
-          Preparing your 4 subjects (60 questions)…
-        </p>
+      <section className="quiz-start arena-screen" aria-busy="true" aria-live="polite">
+        <div className="arena-state-card">
+          <div className="arena-loader">
+            <i className="fas fa-bolt" />
+          </div>
+          <h3>Building your mock exam…</h3>
+          <p className="muted small">
+            Preparing 4 subjects · 60 questions
+          </p>
+          <div className="arena-skeleton">
+            <div className="skeleton skeleton-line" />
+            <div className="skeleton skeleton-line" />
+            <div className="skeleton skeleton-line short" />
+          </div>
+        </div>
       </section>
     );
   }
@@ -593,39 +642,42 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
   if (phase === "error") {
     const canRetrySubmit = Boolean(quizId && questions.length > 0);
     return (
-      <section className="quiz-start">
-        <p className="error-text">{error}</p>
-        <div className="actions-row" style={{ justifyContent: "center" }}>
-          <button
-            className="btn-primary"
-            onClick={() => {
-              if (canRetrySubmit) {
+      <section className="quiz-start arena-screen">
+        <div className="arena-state-card">
+          <div className="arena-state-icon danger">
+            <i className="fas fa-triangle-exclamation" />
+          </div>
+          <h3>Something went wrong</h3>
+          <p className="error-text">{error}</p>
+          <div className="actions-row arena-actions">
+            <button
+              className="btn-primary"
+              onClick={() => {
+                if (canRetrySubmit) {
+                  submitted.current = false;
+                  void submit(answersRef.current);
+                } else {
+                  void startMock();
+                }
+              }}
+            >
+              {canRetrySubmit ? "Retry submit" : "Try again"}
+            </button>
+            <button
+              className="btn-secondary"
+              onClick={() => {
                 submitted.current = false;
-                void submit(answersRef.current);
-              } else {
-                void startMock();
-              }
-            }}
-          >
-            {canRetrySubmit ? "Retry submit" : "Try again"}
-          </button>
-          <button
-            className="btn-secondary"
-            onClick={() => {
-              submitted.current = false;
-              setPhase("select");
-              setQuizId(null);
-              setQuestions([]);
-              setSections([]);
-              sectionsRef.current = [];
-            }}
-          >
-            Back to subject selection
-          </button>
+                setPhase("select");
+                setQuizId(null);
+                setQuestions([]);
+                setSections([]);
+                sectionsRef.current = [];
+              }}
+            >
+              Back to subject selection
+            </button>
+          </div>
         </div>
-        <p className="muted small">
-          <Link href="/">← Back to home</Link>
-        </p>
       </section>
     );
   }
@@ -633,17 +685,16 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
   /* ------------------------------ Submitting ------------------------------ */
   if (phase === "submitting") {
     return (
-      <section className="quiz-start" aria-live="polite">
-        <div className="gate-icon" style={{ fontSize: 36, marginBottom: 16 }}>
-          <i
-            className="fas fa-circle-notch fa-spin"
-            style={{ color: "var(--primary)" }}
-          />
+      <section className="quiz-start arena-screen" aria-live="polite">
+        <div className="arena-state-card">
+          <div className="arena-loader">
+            <i className="fas fa-circle-notch fa-spin" />
+          </div>
+          <h3>Grading your mock exam…</h3>
+          <p className="muted small">
+            Calculating your total score and this week&apos;s ranking…
+          </p>
         </div>
-        <h3>Grading your mock exam…</h3>
-        <p className="muted small" style={{ marginTop: 6 }}>
-          Calculating your total score and this week&apos;s ranking…
-        </p>
       </section>
     );
   }
@@ -659,8 +710,8 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
     const shareText = `${hype.emoji} I scored ${result.score}/${result.total} (${pct}%) in the 4-subject JAMB Mock Exam on UTME LAB! Can you beat me? 🔥\n\nTake the mock here 👉 ${shareUrl}`;
 
     return (
-      <section className="quiz-result">
-        <div className="hype-card" style={{ borderColor: hype.color }}>
+      <section className="quiz-result arena-screen arena-result">
+        <div className="hype-card arena-result-hero" style={{ borderColor: hype.color }}>
           <div
             className="hype-badge"
             style={{ background: hype.color, color: "#000" }}
@@ -708,7 +759,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
           </div>
         </div>
 
-        <div className="mock-rank-banner">
+        <div className="mock-rank-banner arena-rank-card">
           <div className="mock-rank-summary">
             <span className="muted small">This week&apos;s ranking</span>
             <strong className="mock-rank-value">
@@ -737,6 +788,10 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
           </div>
         </div>
 
+        <div className="arena-card-head">
+          <span className="arena-section-label">Subject breakdown</span>
+          <span className="muted small">Out of 15 each</span>
+        </div>
         <div className="mock-breakdown">
           {result.breakdown.map((s) => {
             const sPct = s.total
@@ -762,9 +817,10 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
           })}
         </div>
 
-        <div className="share-score-box">
+        <div className="share-score-box arena-share-box">
           <p className="share-score-lead">
-            Challenge your study group &amp; friends
+            <i className="fas fa-share-nodes" /> Challenge your study group
+            &amp; friends
           </p>
           <div
             style={{
@@ -822,20 +878,24 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
 
         <SponsorBanner />
 
-        <div className="tabs-mini">
+        <div className="tabs-mini arena-segmented" role="tablist" aria-label="Mock result views">
           <button
             className={resultTab === "review" ? "active" : ""}
             type="button"
+            role="tab"
+            aria-selected={resultTab === "review"}
             onClick={() => setResultTab("review")}
           >
-            Review Answers ({result.score}/{result.total})
+            Review Answers
           </button>
           <button
             className={resultTab === "weekly" ? "active" : ""}
             type="button"
+            role="tab"
+            aria-selected={resultTab === "weekly"}
             onClick={() => setResultTab("weekly")}
           >
-            🏆 Weekly Ranking
+            <i className="fas fa-trophy" /> Weekly Ranking
           </button>
         </div>
 
@@ -917,7 +977,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
 
         {resultTab === "weekly" && <MockWeeklyBoard />}
 
-        <div className="actions-row">
+        <div className="actions-row arena-actions">
           <button
             className="btn-primary"
             onClick={() => {
@@ -925,7 +985,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
               void startMock();
             }}
           >
-            Retake these 4 subjects
+            <i className="fas fa-rotate-right" /> Retake these 4 subjects
           </button>
           <button
             className="btn-secondary"
@@ -962,8 +1022,8 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
   }
 
   return (
-    <section className="quiz-body mock-quiz">
-      <div className="quiz-head">
+    <section className="quiz-body mock-quiz arena-quiz">
+      <div className="quiz-head arena-quiz-head">
         <div className="mock-head-left">
           <span className="subject-pill">
             <i
@@ -982,40 +1042,49 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
         <div className="mock-timers">
           <button
             type="button"
-            className="sound-toggle-btn"
-            style={{ padding: "4px 8px", fontSize: 11 }}
+            className="sound-toggle-btn arena-sound-btn"
             onClick={() => {
               const next = !soundOn;
               setSoundOn(next);
               setSoundEnabled(next);
             }}
             title="Toggle sound"
+            aria-label={soundOn ? "Mute sound" : "Unmute sound"}
           >
             {soundOn ? "🔊" : "🔇"}
           </button>
-          <span
-            className={`timer ${
+          <div
+            className={`timer-pill timer-pill-subject ${
               remainingSubject <= 10
-                ? "danger pulse"
+                ? "danger"
                 : remainingSubject <= 60
                 ? "warn"
                 : ""
             }`}
+            role="timer"
             aria-live="polite"
             aria-label={`${Math.floor(remainingSubject / 60)} minutes ${
               remainingSubject % 60
             } seconds left in ${currentSection.name}`}
           >
-            <i className="fas fa-clock" /> {subjectTimeLabel}
-          </span>
-          <span
-            className={`timer-total ${
+            <i className="fas fa-clock" />
+            <span>
+              <small>Subject</small>
+              <strong className="timer">{subjectTimeLabel}</strong>
+            </span>
+          </div>
+          <div
+            className={`timer-pill timer-pill-total ${
               remainingTotal <= 60 ? "danger" : ""
             }`}
             title="Total mock time remaining"
           >
-            <i className="fas fa-hourglass-half" /> {totalTimeLabel}
-          </span>
+            <i className="fas fa-hourglass-half" />
+            <span>
+              <small>Total</small>
+              <strong className="timer">{totalTimeLabel}</strong>
+            </span>
+          </div>
         </div>
       </div>
 
@@ -1042,7 +1111,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
         })}
       </div>
 
-      <div className="progress-bar">
+      <div className="progress-bar arena-progress">
         <div
           className="progress-fill"
           style={{
@@ -1054,7 +1123,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
       </div>
 
       <div
-        className="cbt-palette"
+        className="cbt-palette arena-palette"
         role="tablist"
         aria-label={`${currentSection.name} questions`}
       >
@@ -1080,7 +1149,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
         })}
       </div>
 
-      <div className="question-card">
+      <div className="question-card arena-question-card">
         {current.passageId && passages[current.passageId] && (
           <Passage passage={passages[current.passageId]} />
         )}
@@ -1088,7 +1157,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
           <RichText text={current.question} marks={current.inline} />
         </h3>
 
-        <div className="options">
+        <div className="options arena-options">
           {current.options.map((opt, oi) => (
             <button
               key={oi}
@@ -1107,7 +1176,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
         </div>
       </div>
 
-      <div className="quiz-nav">
+      <div className="quiz-nav arena-quiz-nav">
         <button
           type="button"
           className="btn-secondary"
@@ -1138,7 +1207,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
             onClick={() => advanceSection(true)}
             disabled={answeredCount === 0}
           >
-            <i className="fas fa-flag-checkered" /> Submit Mock ({answeredCount}/
+            <i className="fas fa-flag-checkered" /> Submit ({answeredCount}/
             {questions.length})
           </button>
         ) : (
@@ -1147,7 +1216,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
             className="btn-primary"
             onClick={() => advanceSection(true)}
           >
-            Next Subject: {sections[sectionIndex + 1]?.name} →
+            Next: {sections[sectionIndex + 1]?.name} →
           </button>
         )}
       </div>

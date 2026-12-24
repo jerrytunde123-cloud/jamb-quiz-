@@ -167,6 +167,23 @@ ties are broken by fastest time and then earliest submission.
 * `/weekly` shows the full standings, the points rules, the viewer's rank and
   previous weeks' top 3.
 
+### Mock Arena (mobile-first Android experience)
+
+`/mock` and `/weekly` live in their own app-style shell (`ArenaShell`) instead
+of the desktop Success Academy layout: midnight-indigo aurora backdrop, violet
+/ cyan accents, lime points, a sticky app bar and a bottom tab bar
+(Home · Mock · Weekly). The home page keeps its identity but carries matching
+Mock Arena banner and weekly podium cards.
+
+* Touch-first controls, 2-column subject picker, 5-column question palette,
+  sticky quiz Previous / Next dock and larger option rows.
+* During an active exam the bottom tab bar slides away so the quiz controls get
+  the full bottom edge; safe-area insets are respected on notched Android
+  phones (`viewport-fit=cover`).
+* Gate modals become bottom sheets on phones.
+* `src/app/manifest.ts` + viewport metadata make the app installable on Android
+  as a standalone PWA ("Add to Home screen"), with shortcuts to Mock and Weekly.
+
 ### Database
 
 | Table | Purpose |

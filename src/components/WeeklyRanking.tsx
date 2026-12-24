@@ -14,6 +14,10 @@ function rankMedal(rank: number): string {
   return `#${rank}`;
 }
 
+function initialOf(name: string): string {
+  return name.trim().charAt(0).toUpperCase() || "?";
+}
+
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
   const m = Math.floor(safe / 60);
@@ -33,18 +37,24 @@ function PodiumCard({
   isMe: boolean;
 }) {
   return (
-    <div className={`weekly-podium-card rank-${row.rank} ${isMe ? "is-me" : ""}`}>
+    <div
+      className={`weekly-podium-card rank-${row.rank} ${isMe ? "is-me" : ""}`}
+    >
+      <div className="weekly-podium-avatar" aria-hidden="true">
+        {initialOf(row.nickname)}
+      </div>
       <div className="weekly-podium-medal" aria-hidden="true">
         {rankMedal(row.rank)}
       </div>
-      <div className="weekly-podium-name">
+      <div className="weekly-podium-name" title={row.nickname}>
         {row.nickname}
         {isMe && <span className="me-badge">You</span>}
       </div>
       <div className="weekly-podium-score">
-        {row.score}/{row.total}
-        <span className="weekly-podium-pct"> · {row.percent}%</span>
+        {row.score}
+        <span>/{row.total}</span>
       </div>
+      <div className="weekly-podium-pct">{row.percent}% accuracy</div>
       <div className="weekly-podium-points">+{row.points} pts</div>
     </div>
   );
@@ -97,22 +107,19 @@ export function WeeklyDashboard({
   const cleanNick = nickname.trim();
 
   return (
-    <section className="weekly-dashboard">
+    <section className="weekly-dashboard arena-dashboard">
       <div className="weekly-head">
         <div>
-          <h3 className="section-title">
-            <i
-              className="fas fa-trophy"
-              style={{ marginRight: 8, color: "var(--primary)" }}
-            />
-            Weekly Mock Ranking
-          </h3>
+          <span className="arena-eyebrow">
+            <i className="fas fa-ranking-star" /> Weekly Mock Ranking
+          </span>
+          <h3 className="section-title">This Week&apos;s Top 3</h3>
           <p className="muted small">
             {label} · Top 3 earn {pointsTable.join(" / ")} points
           </p>
         </div>
-        <Link href="/weekly" className="tab-link">
-          Full ranking →
+        <Link href="/weekly" className="weekly-head-link">
+          Full board <i className="fas fa-arrow-right" />
         </Link>
       </div>
 
@@ -122,7 +129,10 @@ export function WeeklyDashboard({
             <PodiumCard
               key={`${row.rank}-${row.nickname}`}
               row={row}
-              isMe={Boolean(row.isMe) || isSameNickname(row.nickname, cleanNick)}
+              isMe={
+                Boolean(row.isMe) ||
+                isSameNickname(row.nickname, cleanNick)
+              }
             />
           ))}
         </div>
@@ -137,24 +147,27 @@ export function WeeklyDashboard({
         me ? (
           <div className="weekly-me">
             <span>
-              <strong>Your rank:</strong> #{me.rank} of {total}
+              <small>Your rank</small>
+              <strong>#{me.rank}</strong> of {total}
             </span>
             <span>
-              Best mock:{" "}
+              <small>Best mock</small>
               <strong>
                 {me.score}/{me.total}
               </strong>{" "}
               ({me.percent}%)
             </span>
             <span>
-              Points this week: <strong>+{me.points}</strong>
+              <small>Points this week</small>
+              <strong>+{me.points}</strong>
             </span>
           </div>
         ) : (
           <div className="weekly-me weekly-me-empty">
             <span>
               <strong>{cleanNick}</strong>, you are not on this week&apos;s
-              board yet. <Link href="/mock">Take a mock exam</Link> to get ranked.
+              board yet. <Link href="/mock">Take a mock exam</Link> to get
+              ranked.
             </span>
           </div>
         )
@@ -204,46 +217,73 @@ export function WeeklyBoard({ initial }: { initial: WeeklyRanking }) {
     <div className="weekly-board">
       <div className="weekly-summary-cards">
         <div className="weekly-summary-card">
-          <span className="muted small">This week</span>
-          <strong>{ranking.weekLabel}</strong>
-          <span className="muted small">
-            {ranking.totalPlayers} participant
-            {ranking.totalPlayers === 1 ? "" : "s"}
+          <span className="weekly-summary-icon">
+            <i className="fas fa-calendar-week" />
+          </span>
+          <span>
+            <span className="muted small">This week</span>
+            <strong>{ranking.weekLabel}</strong>
+            <span className="muted small">
+              {ranking.totalPlayers} participant
+              {ranking.totalPlayers === 1 ? "" : "s"}
+            </span>
           </span>
         </div>
         <div className="weekly-summary-card">
-          <span className="muted small">Weekly points</span>
-          <strong>
-            {pointsTable.map((pts, i) => (
-              <span key={i}>
-                {i > 0 ? " · " : ""}
-                {rankMedal(i + 1)} {pts}
-              </span>
-            ))}
-          </strong>
-          <span className="muted small">
-            Best mock of the week · fastest time breaks ties
+          <span className="weekly-summary-icon lime">
+            <i className="fas fa-award" />
+          </span>
+          <span>
+            <span className="muted small">Weekly points</span>
+            <strong>
+              {pointsTable.map((pts, i) => (
+                <span key={i}>
+                  {i > 0 ? " · " : ""}
+                  {rankMedal(i + 1)} {pts}
+                </span>
+              ))}
+            </strong>
+            <span className="muted small">
+              Best mock of the week · fastest time breaks ties
+            </span>
           </span>
         </div>
       </div>
 
+      {ranking.standings.length > 0 && (
+        <div className="weekly-podium weekly-podium-full">
+          {ranking.standings.slice(0, 3).map((row) => (
+            <PodiumCard
+              key={`podium-${row.rank}-${row.nickname}`}
+              row={row}
+              isMe={
+                Boolean(row.isMe) || isSameNickname(row.nickname, cleanNick)
+              }
+            />
+          ))}
+        </div>
+      )}
+
       {cleanNick && me && (
         <div className="weekly-me weekly-me-highlight">
           <span>
-            <strong>Your rank:</strong> #{me.rank} of {ranking.totalPlayers}
+            <small>Your rank</small>
+            <strong>#{me.rank}</strong> of {ranking.totalPlayers}
           </span>
           <span>
-            Best mock:{" "}
+            <small>Best mock</small>
             <strong>
               {me.score}/{me.total}
             </strong>{" "}
             ({me.percent}%)
           </span>
           <span>
-            This week: <strong>+{me.points} pts</strong>
+            <small>This week</small>
+            <strong>+{me.points} pts</strong>
           </span>
           <span>
-            Total points: <strong>{me.totalPoints}</strong>
+            <small>Total points</small>
+            <strong>{me.totalPoints}</strong>
           </span>
         </div>
       )}
@@ -251,18 +291,26 @@ export function WeeklyBoard({ initial }: { initial: WeeklyRanking }) {
       {cleanNick && !me && (
         <div className="weekly-me weekly-me-empty">
           <span>
-            <strong>{cleanNick}</strong>, you have no mock attempt this week yet.{" "}
-            <Link href="/mock">Take a mock exam</Link> to enter the ranking.
+            <strong>{cleanNick}</strong>, you have no mock attempt this week
+            yet. <Link href="/mock">Take a mock exam</Link> to enter the
+            ranking.
           </span>
         </div>
       )}
 
       {!cleanNick && (
         <p className="muted small weekly-hint">
-          Set a nickname when you start a quiz or mock to see your personal rank
-          highlighted here.
+          Set a nickname when you start a quiz or mock to see your personal
+          rank highlighted here.
         </p>
       )}
+
+      <div className="arena-card-head">
+        <span className="arena-section-label">Full Standings</span>
+        <span className="muted small">
+          {ranking.totalPlayers} player{ranking.totalPlayers === 1 ? "" : "s"}
+        </span>
+      </div>
 
       {ranking.standings.length === 0 ? (
         <p className="muted weekly-empty">
@@ -270,38 +318,41 @@ export function WeeklyBoard({ initial }: { initial: WeeklyRanking }) {
           <Link href="/mock">Be the first on the board!</Link>
         </p>
       ) : (
-        <div className="lb-list weekly-list">
+        <div className="weekly-list">
           {ranking.standings.map((row) => {
             const isMe =
               Boolean(row.isMe) || isSameNickname(row.nickname, cleanNick);
             return (
               <div
-                className={`lb-row weekly-row ${row.rank <= 3 ? `top-${row.rank}` : ""} ${
-                  isMe ? "lb-row-me" : ""
-                }`}
+                className={`weekly-row ${
+                  row.rank <= 3 ? `top-${row.rank}` : ""
+                } ${isMe ? "lb-row-me" : ""}`}
                 key={`${row.rank}-${row.nickname}`}
               >
-                <div className="lb-line">
-                  <span className="lb-rank weekly-rank">
-                    {rankMedal(row.rank)}
+                <div className="weekly-row-main">
+                  <span className="weekly-row-rank">{rankMedal(row.rank)}</span>
+                  <span className="weekly-row-avatar" aria-hidden="true">
+                    {initialOf(row.nickname)}
                   </span>
-                  <span className="lb-name">
+                  <span className="weekly-row-name">
                     {row.nickname}
                     {isMe && <span className="me-badge">You</span>}
                   </span>
+                  <span className="weekly-row-score">
+                    {row.score}
+                    <small>/{row.total}</small>
+                  </span>
+                </div>
+                <div className="weekly-row-meta">
+                  <span>{row.percent}%</span>
+                  <span>{formatDuration(row.time_taken)}</span>
                   {row.points > 0 && (
                     <span className="weekly-points-badge">
                       +{row.points} pts
                     </span>
                   )}
-                  <span className="lb-score">
-                    {row.score}/{row.total}
-                  </span>
+                  <span>{row.totalPoints} total pts</span>
                 </div>
-                <span className="muted small">
-                  {row.percent}% · {formatDuration(row.time_taken)} ·{" "}
-                  {row.totalPoints} total pts
-                </span>
               </div>
             );
           })}

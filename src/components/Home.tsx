@@ -202,9 +202,9 @@ export function Home({
 
         <section className="mock-banner">
           <div className="mock-banner-copy">
-            <div className="assist-eyebrow">
-              <i className="fas fa-clipboard-check" /> JAMB MOCK MODE
-            </div>
+            <span className="arena-eyebrow">
+              <i className="fas fa-bolt" /> Mock Arena · 4-Subject CBT
+            </span>
             <h3 className="assist-title">Full 4-Subject JAMB Mock Exam</h3>
             <p className="assist-desc">
               Use of English (compulsory) + any 3 subjects · 15 questions and 5
@@ -216,13 +216,13 @@ export function Home({
                 <i className="fas fa-language" /> English compulsory
               </span>
               <span>
-                <i className="fas fa-clock" /> 5 min per subject
+                <i className="fas fa-clock" /> 5 min / subject
               </span>
               <span>
                 <i className="fas fa-list-ol" /> 60 questions
               </span>
               <span>
-                <i className="fas fa-trophy" /> Weekly ranking
+                <i className="fas fa-trophy" /> Weekly points
               </span>
             </div>
           </div>

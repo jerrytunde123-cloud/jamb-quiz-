@@ -1,10 +1,19 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { TrafficTracker } from "@/components/TrafficTracker";
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#070a14",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://utmelab.com"),
+  manifest: "/manifest.webmanifest",
+  applicationName: "UTME LAB",
   title: "SUCCESS ACADEMY · UTME LAB — JAMB/WAEC Practice Quiz",
   description:
     "Practice 1000+ JAMB & WAEC questions. 15 questions · 5 minutes · randomised every attempt.",
@@ -33,6 +42,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
           href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
         />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </head>
       <body>
         <TrafficTracker />

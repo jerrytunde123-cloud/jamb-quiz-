@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
 import { getSubjects } from "@/lib/quiz";
 import { MockExam } from "@/components/MockExam";
+import { ArenaShell } from "@/components/ArenaShell";
 
 export const dynamic = "force-dynamic";
 
@@ -16,34 +15,8 @@ export default async function MockPage() {
   const subjects = await getSubjects();
 
   return (
-    <>
-      <header className="topbar">
-        <div className="brand">
-          <Image
-            src="/logo.png"
-            alt="Success Academy Logo"
-            width={42}
-            height={42}
-            className="logo-img"
-            priority
-          />
-          <div>
-            <h1>SUCCESS ACADEMY</h1>
-            <span>UTME LAB · JAMB/WAEC Practice</span>
-          </div>
-        </div>
-        <nav className="socials">
-          <Link className="contact-link" href="/">
-            <i className="fas fa-arrow-left" /> Home
-          </Link>
-          <Link className="contact-link" href="/weekly">
-            <i className="fas fa-trophy" /> Weekly
-          </Link>
-        </nav>
-      </header>
-      <main className="container">
-        <MockExam subjects={subjects} />
-      </main>
-    </>
+    <ArenaShell>
+      <MockExam subjects={subjects} />
+    </ArenaShell>
   );
 }
