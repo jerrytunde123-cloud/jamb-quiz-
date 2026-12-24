@@ -639,9 +639,6 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
                         />
                       </span>
                       <span className="mock-chip-name">{s.name}</span>
-                      <span className="mock-chip-meta">
-                        {s.count} questions
-                      </span>
                       {selected && (
                         <span className="mock-chip-order" title="Subject order">
                           {order}

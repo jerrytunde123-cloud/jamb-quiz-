@@ -436,7 +436,6 @@ function SubjectCard({
         <i className={`fa-solid ${iconClass}`} />
       </div>
       <h4>{subject.name}</h4>
-      <span className="badge">{subject.count} questions</span>
       <button
         type="button"
         className="share-btn"
