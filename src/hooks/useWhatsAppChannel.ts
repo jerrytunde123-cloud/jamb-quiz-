@@ -6,6 +6,7 @@ import {
   loadChannelStates,
   saveChannelStates,
   clearChannelStates,
+  hasDailyUnlock,
 } from "@/lib/gate-storage";
 
 type ChannelStatus = "idle" | "pending" | "done";
@@ -115,13 +116,17 @@ export function useWhatsAppChannels(channels: readonly Channel[]) {
     Record<string, { status: ChannelStatus; secondsLeft: number }>
   >(() => {
     const stored = loadChannelStates();
+    const unlockedToday = hasDailyUnlock();
     const initial: Record<string, { status: ChannelStatus; secondsLeft: number }> = {};
     channels.forEach((c) => {
       const saved = stored[c.id];
       // "pending" means the visitor left to join and came back via a full
-      // page load, so treat it as joined.
+      // page load, so treat it as joined. Once the gate is unlocked for the
+      // day, channels stay marked as joined when the gate is reopened.
       const status: ChannelStatus =
-        saved === "done" || saved === "pending" ? "done" : "idle";
+        unlockedToday || saved === "done" || saved === "pending"
+          ? "done"
+          : "idle";
       initial[c.id] = { status, secondsLeft: 0 };
     });
     return initial;

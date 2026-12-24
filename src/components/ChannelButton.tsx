@@ -21,11 +21,13 @@ export function ChannelButton({ channel, onJoin }: ChannelButtonProps) {
   const isPending = status === "pending";
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (isDone || isPending) {
+    if (isPending) {
       e.preventDefault();
       return;
     }
-    onJoin(id);
+    // Joined channels stay clickable so visitors can reopen the channel to
+    // rejoin or check their membership.
+    if (!isDone) onJoin(id);
     // WhatsAppChannelLink opens its app chooser after this handler.
   };
 
@@ -37,8 +39,9 @@ export function ChannelButton({ channel, onJoin }: ChannelButtonProps) {
       target="_blank"
       rel="noopener noreferrer"
       onClick={handleClick}
-      ariaLabel={isDone ? `Joined ${label}` : `Join ${label}`}
-      ariaDisabled={isDone || isPending}
+      ariaLabel={isDone ? `Open ${label} again` : `Join ${label}`}
+      ariaDisabled={isPending}
+      title={isDone ? `Open ${label} again` : undefined}
     >
       <i className={icon} aria-hidden="true" />
       <span>{label}</span>

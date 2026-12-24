@@ -50,6 +50,7 @@ export function WhatsAppGate({
   // Channel joins are scoped to the local calendar day. If midnight arrives
   // while the gate is open, the visitor must join both channels again.
   const channelsJoinedToday = useCallback(() => {
+    if (hasDailyUnlock()) return true;
     const stored = loadChannelStates();
     return CHANNELS.every(
       (c) => stored[c.id] === "done" || stored[c.id] === "pending"
@@ -61,7 +62,6 @@ export function WhatsAppGate({
   // tap if the browser blocked the new tab) unlocks the quiz.
   const telegramPendingRef = useRef(false);
   const telegramOpenedAtRef = useRef(0);
-  const dailyBypassRef = useRef(false);
 
   const hasTelegramAttempt = useCallback(() => {
     try {
@@ -109,22 +109,10 @@ export function WhatsAppGate({
 
   // Reset step when gate opens (handles re-opening after successful unlock)
   useEffect(() => {
-    if (!isOpen) {
-      dailyBypassRef.current = false;
-      return;
-    }
+    if (!isOpen) return;
     reset();
     telegramPendingRef.current = false;
   }, [isOpen, reset]);
-
-  // If this browser already completed the gate today, skip the modal entirely
-  // (defensive fallback for paths that open the gate directly).
-  useEffect(() => {
-    if (!isOpen || dailyBypassRef.current) return;
-    if (!hasDailyUnlock()) return;
-    dailyBypassRef.current = true;
-    unlock(nickname.trim() || getFinalNickname());
-  }, [isOpen, nickname, getFinalNickname, unlock]);
 
   // Complete the gate when the visitor comes back from the Telegram channel.
   useEffect(() => {
@@ -162,6 +150,14 @@ export function WhatsAppGate({
       return;
     }
     setNickname(nickname || "");
+
+    // Already unlocked today: the gate stays visible for revisiting channels
+    // and sharing, but Continue proceeds straight to the quiz/mock.
+    if (hasDailyUnlock()) {
+      telegramPendingRef.current = false;
+      finishGate();
+      return;
+    }
 
     if (!hasTelegramAttempt()) {
       // First tap on the unlocked button follows the invisible Telegram link.

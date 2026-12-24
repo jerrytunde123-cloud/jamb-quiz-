@@ -15,7 +15,6 @@ import {
   clearGateSubject,
   clearMockGateExtras,
   clearChannelStates,
-  hasDailyUnlock,
 } from "@/lib/gate-storage";
 import { getStreakInfo } from "@/lib/streak";
 import { useMounted } from "@/lib/use-mounted";
@@ -94,12 +93,8 @@ export function Home({
 
   const openGate = useCallback(
     (subject: SubjectRow) => {
-      // Once the gate is completed it stays unlocked until the local day ends;
-      // the next day the visitor must join both channels again.
-      if (hasDailyUnlock()) {
-        proceedToQuiz(subject);
-        return;
-      }
+      // Always show the gate so visitors can revisit the channels, check their
+      // join status and share, even when today's gate is already unlocked.
       const previousSlug = loadGateSubject();
       if (previousSlug !== subject.slug) {
         // Starting fresh (or a different subject) should not inherit old join
@@ -109,7 +104,7 @@ export function Home({
       saveGateSubject(subject.slug);
       setPendingSubject(subject);
     },
-    [proceedToQuiz]
+    []
   );
 
   // Listen for ?subject= in the URL (e.g. from shared /s/ links)

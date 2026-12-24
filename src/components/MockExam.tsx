@@ -34,7 +34,6 @@ import {
   loadMockGateExtras,
   clearMockGateExtras,
   clearChannelStates,
-  hasDailyUnlock,
 } from "@/lib/gate-storage";
 import { RichText } from "./RichText";
 import { Passage } from "./Passage";
@@ -163,15 +162,8 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
 
   function openMockGate() {
     if (orderedSlugs.length !== MOCK_SUBJECT_COUNT) return;
-    // Once the gate is completed it stays unlocked for the rest of the local
-    // day; no need to show the channel gate again.
-    if (hasDailyUnlock()) {
-      clearMockGateState();
-      void startMock();
-      return;
-    }
-    // Persist the gate + chosen subjects before a channel link can navigate
-    // away (or fall back to WhatsApp web), so Back returns to the gate.
+    // Always show the gate so visitors can revisit the channels, check their
+    // join status and share, even when today's gate is already unlocked.
     saveGateSubject(MOCK_GATE_SLUG);
     saveMockGateExtras(selectedExtras);
     setGateOpen(true);
@@ -196,13 +188,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
     }
     const timeout = setTimeout(() => {
       setSelectedExtras(restored);
-      if (hasDailyUnlock()) {
-        // Completed in another tab today: keep the restored selection but skip
-        // the already-unlocked gate.
-        clearMockGateState();
-      } else {
-        setGateOpen(true);
-      }
+      setGateOpen(true);
     }, 0);
     return () => clearTimeout(timeout);
   }, [compulsorySubject, optionalSubjects]);

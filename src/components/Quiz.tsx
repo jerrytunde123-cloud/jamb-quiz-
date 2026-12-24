@@ -19,7 +19,6 @@ import { recordPracticeDay, getStreakInfo } from "@/lib/streak";
 import { useMounted } from "@/lib/use-mounted";
 import { whatsappShareHref } from "@/lib/whatsapp";
 import { trackShare } from "@/lib/client-tracking";
-import { hasDailyUnlock } from "@/lib/gate-storage";
 import { RichText } from "./RichText";
 import { Passage } from "./Passage";
 import { Comments } from "./Comments";
@@ -140,11 +139,10 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
     }
   }, [slug]);
 
-  // Direct visits open the unlock gate unless the daily gate was already
-  // completed today.
+  // Direct visits always show the gate so visitors can revisit the channels,
+  // check their join status and share.
   useEffect(() => {
     if (autoStart) return;
-    if (hasDailyUnlock()) return;
     const timer = setTimeout(() => {
       setIsGateOpen(true);
     }, 0);
@@ -156,7 +154,7 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
     autoStartedRef.current = true;
 
     const sessionKey = "gate_unlocked_" + slug;
-    let isUnlocked = hasDailyUnlock();
+    let isUnlocked = false;
     if (typeof window !== "undefined") {
       try {
         if (sessionStorage.getItem(sessionKey) === "1") {
@@ -367,16 +365,7 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
             15 questions · 5 minutes · randomised every attempt. Your answers are
             graded on the server.
           </p>
-          <button
-            className="btn-primary"
-            onClick={() => {
-              if (hasDailyUnlock()) {
-                void start();
-              } else {
-                setIsGateOpen(true);
-              }
-            }}
-          >
+          <button className="btn-primary" onClick={() => setIsGateOpen(true)}>
             <i className="fas fa-play" /> Start quiz
           </button>
           {!nickname.trim() && (
