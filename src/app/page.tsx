@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { getSubjects } from "@/lib/quiz";
+import { getWeeklyTopThree } from "@/lib/weekly";
 import { Home } from "@/components/Home";
 import { WhatsAppChannelLink } from "@/components/WhatsAppChannelLink";
 
@@ -18,7 +20,10 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const subjects = await getSubjects();
+  const [subjects, weekly] = await Promise.all([
+    getSubjects(),
+    getWeeklyTopThree(),
+  ]);
 
   return (
     <>
@@ -47,6 +52,12 @@ export default async function Page() {
           >
             <i className="fab fa-telegram" /> Telegram
           </a>
+          <Link href="/mock" className="contact-link">
+            <i className="fas fa-clipboard-check" /> Mock
+          </Link>
+          <Link href="/weekly" className="contact-link">
+            <i className="fas fa-trophy" /> Weekly
+          </Link>
           <a
             href="https://t.me/Officialkingjay1"
             target="_blank"
@@ -58,7 +69,12 @@ export default async function Page() {
         </nav>
       </header>
 
-      <Home subjects={subjects} />
+      <Home
+        subjects={subjects}
+        weeklyTop={weekly.top}
+        weeklyWeekLabel={weekly.weekLabel}
+        weeklyTotalPlayers={weekly.totalPlayers}
+      />
 
       <footer className="site-footer">
         <p>© SUCCESS ACADEMY · UTME LAB</p>

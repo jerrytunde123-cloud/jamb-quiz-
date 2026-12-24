@@ -58,6 +58,8 @@ export interface PublicQuestion {
    * itself is in the quiz payload's `passages` map, keyed by this id.
    */
   passageId: string | null;
+  /** Mock mode only: slug of the subject this question belongs to. */
+  subjectSlug?: string;
 }
 
 /** One subject the question bank serves, and how many rows a quiz can use. */
@@ -123,4 +125,86 @@ export interface SubmitResult {
   answers: Record<string, number>;
   /** questionId -> the option the learner picked. */
   chosen: Record<string, number>;
+}
+
+/* ------------------------------ JAMB Mock ------------------------------ */
+
+export interface MockSubjectMeta {
+  slug: string;
+  name: string;
+  icon?: string;
+}
+
+export interface MockSection extends MockSubjectMeta {
+  /** Question ids (already scoped to this mock attempt) in this section. */
+  questionIds: string[];
+}
+
+export interface MockQuizPayload {
+  quizId: string;
+  mode: "mock";
+  subjects: MockSubjectMeta[];
+  sections: MockSection[];
+  questions: PublicQuestion[];
+  passages: Record<string, PublicPassage>;
+  /** Seconds allowed for the whole mock (4 subjects x 5 minutes). */
+  duration: number;
+  /** Seconds allowed for each subject section. */
+  perSubjectDuration: number;
+}
+
+export interface MockSubjectScore {
+  slug: string;
+  name: string;
+  score: number;
+  total: number;
+}
+
+export interface MockSubmitResult extends SubmitResult {
+  mode: "mock";
+  breakdown: MockSubjectScore[];
+  weeklyRank: number | null;
+  weeklyPoints: number;
+  weeklyPlayers: number;
+  weekKey: string;
+}
+
+/* --------------------------- Weekly Ranking --------------------------- */
+
+export interface WeeklyStanding {
+  rank: number;
+  nickname: string;
+  score: number;
+  total: number;
+  percent: number;
+  time_taken: number;
+  /** Points earned from this week's placement (top 3 only). */
+  points: number;
+  /** Points accumulated across all weeks including this one. */
+  totalPoints: number;
+  created_at: string;
+  isMe?: boolean;
+}
+
+export interface WeeklyRanking {
+  weekKey: string;
+  weekLabel: string;
+  startDate: string;
+  endDate: string;
+  standings: WeeklyStanding[];
+  totalPlayers: number;
+  /** The requesting nickname's standing for this week, when present. */
+  me: WeeklyStanding | null;
+  /** Rank -> points mapping for the top finishers. */
+  pointsTable: number[];
+}
+
+export interface PastWeekWinner {
+  week_key: string;
+  week_label: string;
+  rank: number;
+  nickname: string;
+  score: number;
+  total: number;
+  points: number;
 }

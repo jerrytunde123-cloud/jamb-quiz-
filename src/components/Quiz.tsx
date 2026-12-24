@@ -20,6 +20,7 @@ import { useMounted } from "@/lib/use-mounted";
 import { whatsappShareHref } from "@/lib/whatsapp";
 import { trackShare } from "@/lib/client-tracking";
 import { RichText } from "./RichText";
+import { Passage } from "./Passage";
 import { Comments } from "./Comments";
 import { WhatsAppGate } from "./WhatsAppGate";
 import { SponsorBanner } from "./SponsorBanner";
@@ -176,10 +177,18 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
       submitted.current = true;
       setPhase("submitting");
       try {
-        const finalNick =
-          (typeof window !== "undefined" ? localStorage.getItem("nickname") : "") ||
-          nickname ||
-          "Anonymous";
+        let storedNick = "";
+        try {
+          if (typeof window !== "undefined") {
+            storedNick =
+              localStorage.getItem("nickname") ||
+              localStorage.getItem("jamb-quiz-nickname") ||
+              "";
+          }
+        } catch {
+          /* ignore storage errors */
+        }
+        const finalNick = storedNick || nickname || "Anonymous";
         const res = await fetch("/api/quiz/submit", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -724,26 +733,6 @@ function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return `${m}m ${String(s).padStart(2, "0")}s`;
-}
-
-/**
- * The stimulus a comprehension or cloze question is read against.
- *
- * It sits above the stem because the stem refers back to it ("according to
- * the passage"), and it scrolls on its own: a passage is a page of text,
- * while the question is one line.
- */
-function Passage({ passage }: { passage: PublicPassage }) {
-  const heading = [passage.kind, passage.title].filter(Boolean).join(" — ");
-  return (
-    <div className="passage-block">
-      {heading && <p className="passage-head">{heading}</p>}
-      {passage.author && <p className="passage-author">{passage.author}</p>}
-      <div className="passage-text">
-        <RichText text={passage.text} marks={passage.inline} />
-      </div>
-    </div>
-  );
 }
 
 /**

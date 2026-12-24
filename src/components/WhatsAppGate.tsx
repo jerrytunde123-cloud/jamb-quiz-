@@ -65,12 +65,16 @@ export function WhatsAppGate({
   const finishGate = useCallback(() => {
     // Returning visitors already have a nickname, so release the quiz straight
     // away. New visitors still get the nickname form before starting.
-    if (nickname.trim()) {
-      unlock(nickname.trim());
+    const clean = nickname.trim();
+    if (clean) {
+      // Ensure older stored nicknames are mirrored to the shared key used by
+      // the quiz, comments and weekly ranking.
+      setNickname(clean);
+      unlock(clean);
     } else {
       goToNickname();
     }
-  }, [nickname, unlock, goToNickname]);
+  }, [nickname, setNickname, unlock, goToNickname]);
 
   // Reset step when gate opens (handles re-opening after successful unlock)
   useEffect(() => {
@@ -130,8 +134,9 @@ export function WhatsAppGate({
   };
 
   const handleStartQuiz = () => {
-    const finalNick = getFinalNickname();
-    unlock(finalNick);
+    const raw = nickname.trim();
+    if (raw) setNickname(raw);
+    unlock(raw || getFinalNickname());
   };
 
   const handleClose = () => {

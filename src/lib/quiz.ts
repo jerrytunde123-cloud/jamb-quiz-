@@ -16,13 +16,31 @@ import {
   slugify,
 } from "./utmelab";
 import {
+  MOCK_SECONDS_PER_SUBJECT,
+  MOCK_SUBJECT_COUNT,
+  MOCK_TOTAL_SECONDS,
+  computeWeekStandings,
+  ensureMockTables,
+  getWeekKey,
+  normalizeNicknameKey,
+  refreshWeeklyAwards,
+} from "./weekly";
+import {
   MAX_OPTIONS,
   type Attempt,
   type BankVersionInfo,
   type Comment,
+  type MockQuizPayload,
+  type MockSection,
+  type MockSubjectMeta,
+  type MockSubjectScore,
+  type MockSubmitResult,
+  type PublicPassage,
+  type PublicQuestion,
   type QuizPayload,
   type SubjectSummary,
   type SubmitResult,
+  type WeeklyStanding,
 } from "./types";
 
 /** Questions per attempt (matches the original UTME Lab behaviour). */
@@ -105,10 +123,15 @@ export async function createQuiz(
 
 /** The grading material a session carries. */
 interface StoredKey {
+  /** "mock" marks a 4-subject mock session; absent means a single-subject quiz. */
+  mode?: "mock";
   /** question id -> correct option index. */
   answers: Record<string, number>;
   /** question id -> how many options that question has. */
   optionCounts: Record<string, number>;
+  /** Mock sessions only: the subjects and their per-section question ids. */
+  subjects?: MockSubjectMeta[];
+  sections?: MockSection[];
 }
 
 /**
@@ -129,10 +152,12 @@ function parseAnswerKey(raw: string): StoredKey | null {
 
   const obj = parsed as Record<string, unknown>;
   const nested = obj.answers;
-  const source: Record<string, unknown> =
+  const isNested = Boolean(
     nested && typeof nested === "object" && !Array.isArray(nested)
-      ? (nested as Record<string, unknown>)
-      : obj;
+  );
+  const source: Record<string, unknown> = isNested
+    ? (nested as Record<string, unknown>)
+    : obj;
   const countsSource: Record<string, unknown> =
     obj.optionCounts && typeof obj.optionCounts === "object"
       ? (obj.optionCounts as Record<string, unknown>)
@@ -151,7 +176,46 @@ function parseAnswerKey(raw: string): StoredKey | null {
       optionCounts[id] = count;
     }
   }
-  return Object.keys(answers).length ? { answers, optionCounts } : null;
+  if (!Object.keys(answers).length) return null;
+
+  const mode = isNested && obj.mode === "mock" ? ("mock" as const) : undefined;
+
+  let sections: MockSection[] | undefined;
+  if (isNested && Array.isArray(obj.sections)) {
+    const validated: MockSection[] = [];
+    for (const raw of obj.sections) {
+      if (!raw || typeof raw !== "object") continue;
+      const s = raw as Record<string, unknown>;
+      if (typeof s.slug !== "string" || typeof s.name !== "string") continue;
+      const ids = Array.isArray(s.questionIds)
+        ? s.questionIds.filter((id): id is string => typeof id === "string")
+        : [];
+      if (!ids.length) continue;
+      validated.push({
+        slug: s.slug,
+        name: s.name,
+        icon: typeof s.icon === "string" ? s.icon : undefined,
+        questionIds: ids,
+      });
+    }
+    if (validated.length) sections = validated;
+  }
+
+  let subjects: MockSubjectMeta[] | undefined;
+  if (isNested && Array.isArray(obj.subjects)) {
+    subjects = obj.subjects
+      .filter(
+        (s): s is Record<string, unknown> =>
+          Boolean(s) && typeof s === "object" && typeof (s as Record<string, unknown>).slug === "string"
+      )
+      .map((s) => ({
+        slug: String(s.slug),
+        name: String(s.name ?? s.slug),
+        icon: typeof s.icon === "string" ? s.icon : undefined,
+      }));
+  }
+
+  return { mode, answers, optionCounts, sections, subjects };
 }
 
 /**
@@ -192,6 +256,9 @@ export async function submitQuiz(input: {
 
   const key = parseAnswerKey(session.answer_key);
   if (!key) return { error: "Corrupt quiz session" };
+  if (key.mode === "mock") {
+    return { error: "This is a mock exam session; submit it from the mock exam page." };
+  }
   const ids = Object.keys(key.answers);
 
   const chosen: Record<string, number> = {};
@@ -423,4 +490,311 @@ export async function getAdminStats(): Promise<AdminStats> {
       subjectAttempts: [],
     };
   }
+}
+
+/* ------------------------------ JAMB Mock ------------------------------ */
+
+/** Use of English is compulsory for every JAMB candidate. */
+function isCompulsoryEnglish(subject: SubjectSummary): boolean {
+  const slug = slugify(subject.slug);
+  const name = slugify(subject.name);
+  return (
+    Boolean(subject.compulsory) ||
+    slug === "use-of-english" ||
+    slug === "english-language" ||
+    name === "use-of-english" ||
+    name === "english-language"
+  );
+}
+
+/**
+ * Validate the four selected subjects for a mock exam and put Use of English
+ * first. Exactly four distinct subjects are required, and English must be one
+ * of them.
+ */
+export async function resolveMockSubjects(
+  inputSlugs: string[]
+): Promise<{ subjects: SubjectSummary[]; error?: undefined } | { subjects?: undefined; error: string }> {
+  const catalog = await getSubjects();
+  if (!catalog.length) {
+    return { error: "The subject catalogue is unavailable right now. Try again shortly." };
+  }
+
+  const uniqueSlugs: string[] = [];
+  for (const raw of inputSlugs ?? []) {
+    const slug = slugify(String(raw ?? ""));
+    if (slug && !uniqueSlugs.includes(slug)) uniqueSlugs.push(slug);
+  }
+  if (uniqueSlugs.length !== MOCK_SUBJECT_COUNT) {
+    return { error: `Choose exactly ${MOCK_SUBJECT_COUNT} subjects for the mock exam.` };
+  }
+
+  const resolved: SubjectSummary[] = [];
+  for (const slug of uniqueSlugs) {
+    const match =
+      catalog.find((s) => s.slug === slug) ??
+      catalog.find((s) => slugify(s.name) === slug);
+    if (!match) return { error: `Subject "${slug}" was not found.` };
+    resolved.push(match);
+  }
+
+  const english =
+    resolved.find((s) => s.slug === "use-of-english") ??
+    resolved.find(isCompulsoryEnglish);
+  if (!english) {
+    return { error: "Use of English is compulsory for the JAMB mock exam." };
+  }
+
+  // English always comes first; the other three keep the order picked.
+  return {
+    subjects: [english, ...resolved.filter((s) => s.slug !== english.slug)],
+  };
+}
+
+/**
+ * Create a 4-subject mock session.
+ *
+ * Each subject contributes up to 15 questions (5 minutes each, 20 minutes
+ * total). Question and passage ids are prefixed with the subject slug so ids
+ * can never collide across subjects in the combined answer key.
+ */
+export async function createMockQuiz(
+  inputSlugs: string[]
+): Promise<MockQuizPayload | { error: string }> {
+  const resolved = await resolveMockSubjects(inputSlugs);
+  if (resolved.error || !resolved.subjects) {
+    return { error: resolved.error ?? "Could not prepare the mock exam." };
+  }
+  const subjects = resolved.subjects;
+
+  const picks = await Promise.all(
+    subjects.map(async (subject) => ({
+      subject,
+      picked: await pickQuestions(subject, QUESTIONS_PER_QUIZ),
+    }))
+  );
+
+  for (const { subject, picked } of picks) {
+    if (!picked.questions.length) {
+      return { error: `No questions are available for ${subject.name} right now.` };
+    }
+  }
+
+  const questions: PublicQuestion[] = [];
+  const passages: Record<string, PublicPassage> = {};
+  const answers: Record<string, number> = {};
+  const optionCounts: Record<string, number> = {};
+  const sections: MockSection[] = [];
+  const storedSubjects: MockSubjectMeta[] = [];
+
+  for (const { subject, picked } of picks) {
+    const scope = (id: string) => `${subject.slug}:${id}`;
+    const questionIds: string[] = [];
+
+    for (const question of picked.questions) {
+      const scopedId = scope(question.id);
+      const scopedPassageId = question.passageId
+        ? scope(question.passageId)
+        : null;
+
+      if (question.passageId && picked.passages[question.passageId]) {
+        passages[scopedPassageId as string] = picked.passages[question.passageId];
+      }
+
+      questions.push({
+        ...question,
+        id: scopedId,
+        passageId: scopedPassageId,
+        subject: subject.name,
+        subjectSlug: subject.slug,
+      });
+      questionIds.push(scopedId);
+      answers[scopedId] = picked.answerKey[question.id];
+      optionCounts[scopedId] =
+        picked.optionCounts[question.id] ?? question.options.length;
+    }
+
+    sections.push({
+      slug: subject.slug,
+      name: subject.name,
+      icon: subject.icon,
+      questionIds,
+    });
+    storedSubjects.push({
+      slug: subject.slug,
+      name: subject.name,
+      icon: subject.icon,
+    });
+  }
+
+  const sessionId = randomUUID();
+  const storedKey: StoredKey = {
+    mode: "mock",
+    answers,
+    optionCounts,
+    subjects: storedSubjects,
+    sections,
+  };
+
+  await run(
+    `INSERT INTO sessions (session_id, subject, subject_name, answer_key, used, created_at)
+     VALUES (?, ?, ?, ?, 0, datetime('now'))`,
+    [sessionId, "jamb-mock", "JAMB Mock Exam", JSON.stringify(storedKey)]
+  );
+
+  return {
+    quizId: sessionId,
+    mode: "mock",
+    subjects: storedSubjects,
+    sections,
+    questions,
+    passages,
+    duration: MOCK_TOTAL_SECONDS,
+    perSubjectDuration: MOCK_SECONDS_PER_SUBJECT,
+  };
+}
+
+/**
+ * Grade and record a 4-subject mock attempt, then refresh this week's ranking
+ * so the top three immediately receive their points.
+ */
+export async function submitMockQuiz(input: {
+  quizId: string;
+  answers: Record<string, number>;
+  nickname?: string;
+  timeTaken?: number;
+  userId?: string | null;
+}): Promise<MockSubmitResult | { error: string }> {
+  const { quizId } = input;
+  if (!quizId) return { error: "Missing quizId" };
+
+  const session = await queryOne<{
+    subject: string;
+    subject_name: string;
+    answer_key: string;
+    used: number;
+  }>(
+    `SELECT subject, subject_name, answer_key, used
+       FROM sessions WHERE session_id = ?`,
+    [quizId]
+  );
+  if (!session) return { error: "Invalid or expired quiz session" };
+  if (Number(session.used) === 1) {
+    return { error: "This mock exam has already been submitted" };
+  }
+
+  await run(`DELETE FROM sessions WHERE used = 0 AND created_at < datetime('now', ?)`, [
+    `-${SESSION_TTL_MINUTES} minutes`,
+  ]);
+
+  const key = parseAnswerKey(session.answer_key);
+  if (!key) return { error: "Corrupt quiz session" };
+  if (key.mode !== "mock" || !key.sections?.length) {
+    return { error: "This session is not a mock exam" };
+  }
+
+  const ids = Object.keys(key.answers);
+  const chosen: Record<string, number> = {};
+  const answers: Record<string, number> = {};
+  let score = 0;
+
+  for (const id of ids) {
+    const pick = Number(input.answers?.[id]);
+    const limit = key.optionCounts[id] ?? MAX_OPTIONS;
+    const valid =
+      Number.isInteger(pick) && pick >= 0 && pick < limit ? pick : -1;
+    chosen[id] = valid;
+    answers[id] = key.answers[id];
+    if (valid === key.answers[id]) score++;
+  }
+
+  const breakdown: MockSubjectScore[] = key.sections.map((section) => {
+    let sectionScore = 0;
+    let sectionTotal = 0;
+    for (const id of section.questionIds) {
+      if (!(id in key.answers)) continue;
+      sectionTotal++;
+      if (chosen[id] === key.answers[id]) sectionScore++;
+    }
+    return {
+      slug: section.slug,
+      name: section.name,
+      score: sectionScore,
+      total: sectionTotal,
+    };
+  });
+
+  const nickname =
+    (input.nickname || "Anonymous").trim().slice(0, 40) || "Anonymous";
+  const timeTaken = Math.max(
+    0,
+    Math.min(Number(input.timeTaken) || 0, MOCK_TOTAL_SECONDS)
+  );
+  const weekKey = getWeekKey();
+
+  try {
+    await ensureMockTables();
+  } catch (err) {
+    console.error(
+      "[mock] leaderboard tables unavailable:",
+      err instanceof Error ? err.message : err
+    );
+    return { error: "The mock leaderboard is unavailable right now. Please try again." };
+  }
+
+  await transaction([
+    {
+      sql: `INSERT INTO mock_attempts
+              (nickname, user_id, score, total, time_taken, subjects, week_key, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
+      args: [
+        nickname,
+        input.userId ?? null,
+        score,
+        ids.length,
+        timeTaken,
+        JSON.stringify(breakdown),
+        weekKey,
+      ],
+    },
+    {
+      sql: `UPDATE sessions SET used = 1 WHERE session_id = ?`,
+      args: [quizId],
+    },
+  ]);
+
+  let standings: WeeklyStanding[] = [];
+  try {
+    standings = await refreshWeeklyAwards(weekKey);
+  } catch (err) {
+    console.warn(
+      "[weekly] could not refresh awards:",
+      err instanceof Error ? err.message : err
+    );
+    try {
+      standings = await computeWeekStandings(weekKey);
+    } catch {
+      standings = [];
+    }
+  }
+
+  const myKey = normalizeNicknameKey(nickname);
+  const myStanding = standings.find(
+    (row) => normalizeNicknameKey(row.nickname) === myKey
+  );
+
+  return {
+    mode: "mock",
+    score,
+    total: ids.length,
+    subject: "JAMB Mock Exam",
+    timeTaken,
+    answers,
+    chosen,
+    breakdown,
+    weeklyRank: myStanding?.rank ?? null,
+    weeklyPoints: myStanding?.points ?? 0,
+    weeklyPlayers: standings.length,
+    weekKey,
+  };
 }

@@ -71,8 +71,10 @@ There is no local question seed: quiz questions come from the API, so
 ```
 src/
   app/
-    page.tsx                    # home: channel gate → nickname → subject grid
+    page.tsx                    # home: channel gate → nickname → subject grid + mock/weekly
     quiz/[subject]/page.tsx     # a quiz for one subject
+    mock/page.tsx               # 4-subject JAMB mock exam (English compulsory)
+    weekly/page.tsx             # weekly mock ranking + previous winners
     leaderboard/[subject]/      # leaderboard + comment wall
     sign-in/                    # Better Auth email/password
     admin/                      # admin overview
@@ -81,16 +83,20 @@ src/
       subjects/                 # GET  list of subjects (from the API)
       quiz/[subject]/           # GET  start a quiz (questions, no answers)
       quiz/submit/              # POST grade an attempt
+      mock/start/               # POST start a 4-subject mock (60 questions)
+      mock/submit/              # POST grade a mock + refresh weekly ranking
+      weekly/                   # GET  current weekly mock ranking
       leaderboard/[subject]/    # GET  top attempts
       stats/[subject]/          # GET  attempts + likes
       like/[subject]/           # POST increment the like counter
       comments/                 # POST add a comment
       comments/[subject]/       # GET  list comments
       track/                    # POST page-view + share analytics beacon
-  components/                   # client components (Home, Quiz, Comments, RichText)
+  components/                   # client components (Home, Quiz, MockExam, WeeklyRanking, …)
   lib/
-    turso.ts                    # database access (Turso Cloud or local libSQL)
-    quiz.ts                     # quiz domain logic — sessions, grading, leaderboard
+    turso.ts                    # database access (Turso Cloud or local SQLite/libSQL)
+    quiz.ts                     # quiz + mock domain logic — sessions, grading, leaderboards
+    weekly.ts                   # weekly mock ranking, points and past winners
     analytics.ts                # traffic + share analytics queries
     client-tracking.ts          # browser helpers for the analytics beacon
     utmelab.ts                  # UTME Lab question API client
@@ -131,12 +137,44 @@ The catalogue is memoised for five minutes per server instance.
 The browser is served questions without their answers, and receives the answer
 key back only in the submit response (for the review screen).
 
+### 4-subject JAMB mock mode
+
+`/mock` lets a learner sit a full JAMB-style mock:
+
+* **Use of English is compulsory** — the selection screen locks it in and the
+  server rejects any 4-subject payload that does not include it
+  (`resolveMockSubjects`).
+* Pick any **3 other subjects**; each subject serves up to 15 questions.
+* Each subject gets its **own 5-minute timer**; the whole mock has a **20-minute**
+  cap. When a subject's timer expires the exam moves to the next subject
+  automatically, and the attempt is submitted when the last subject (or the
+  overall clock) runs out.
+* Question and passage ids are prefixed with the subject slug so the combined
+  answer key can never collide across subjects. Grading still happens
+  server-side in `POST /api/mock/submit`, which returns the total score, a
+  per-subject breakdown, and the learner's new weekly rank.
+
+### Weekly ranking & points
+
+Every completed mock is stored in `mock_attempts` with its week (Monday UTC).
+A learner's weekly score is their **best mock of that week** (out of 60);
+ties are broken by fastest time and then earliest submission.
+
+* The **top 3** each week earn **30 / 20 / 10 points**; the snapshot is stored
+  in `weekly_awards` so points accumulate across weeks.
+* The home dashboard shows the current week's top 3 to **every visitor**, plus
+  the signed-in nickname's own rank, score and weekly points.
+* `/weekly` shows the full standings, the points rules, the viewer's rank and
+  previous weeks' top 3.
+
 ### Database
 
 | Table | Purpose |
 | --- | --- |
-| `sessions` | In-flight quizzes: subject, the served answer key + option counts, and a `used` flag |
-| `attempts` | Graded attempts (subject slug, score, total, time, nickname) |
+| `sessions` | In-flight quizzes/mocks: subject, the served answer key + option counts, and a `used` flag |
+| `attempts` | Graded single-subject attempts (subject slug, score, total, time, nickname) |
+| `mock_attempts` | Graded 4-subject mock attempts (total score, per-subject breakdown, week key, nickname) |
+| `weekly_awards` | Weekly top-3 snapshot with points (30 / 20 / 10 per week) |
 | `likes` | Per-subject like counter |
 | `comments` | Comment wall |
 | `app_cache` | Persistent LibSQL cache for subjects & questions |
@@ -200,7 +238,8 @@ The admin dashboard at `/admin` is protected by `ADMIN_KEY` from the environment
 ## Deployment notes
 
 * Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to real Turso Cloud credentials.
-* Run `npm run db:migrate` once when upgrading an existing database, then
+* Run `npm run db:migrate` once when upgrading an existing database (this
+  includes `003-mock-weekly.sql` for mock attempts and weekly awards), then
   `npm run db:push` and `npm run db:auth`.
 * Set `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, `JWT_SECRET` and `UTMELAB_API_KEY`.
 * The question API key is server-only. Do not prefix it with `NEXT_PUBLIC_`.

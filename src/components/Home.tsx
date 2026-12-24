@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocalStorage } from "@/lib/use-local-storage";
+import type { WeeklyStanding } from "@/lib/types";
+import { WeeklyDashboard } from "./WeeklyRanking";
 import { getSubjectIcon } from "@/lib/subjects";
 import { useRecentSlugs, addRecentSubject, MAX_RECENTS } from "@/lib/recents";
 import {
@@ -24,7 +27,17 @@ export interface SubjectRow {
   icon?: string;
 }
 
-export function Home({ subjects }: { subjects: SubjectRow[] }) {
+export function Home({
+  subjects,
+  weeklyTop = [],
+  weeklyWeekLabel = "",
+  weeklyTotalPlayers = 0,
+}: {
+  subjects: SubjectRow[];
+  weeklyTop?: WeeklyStanding[];
+  weeklyWeekLabel?: string;
+  weeklyTotalPlayers?: number;
+}) {
   const mounted = useMounted();
   const router = useRouter();
   const [pendingSubject, setPendingSubject] = useState<SubjectRow | null>(null);
@@ -186,6 +199,43 @@ export function Home({ subjects }: { subjects: SubjectRow[] }) {
             </div>
           </div>
         ) : null}
+
+        <section className="mock-banner">
+          <div className="mock-banner-copy">
+            <div className="assist-eyebrow">
+              <i className="fas fa-clipboard-check" /> JAMB MOCK MODE
+            </div>
+            <h3 className="assist-title">Full 4-Subject JAMB Mock Exam</h3>
+            <p className="assist-desc">
+              Use of English (compulsory) + any 3 subjects · 15 questions and 5
+              minutes per subject · 20 minutes total. The top 3 scorers each week
+              earn points and appear on everyone&apos;s dashboard.
+            </p>
+            <div className="assist-chips">
+              <span>
+                <i className="fas fa-language" /> English compulsory
+              </span>
+              <span>
+                <i className="fas fa-clock" /> 5 min per subject
+              </span>
+              <span>
+                <i className="fas fa-list-ol" /> 60 questions
+              </span>
+              <span>
+                <i className="fas fa-trophy" /> Weekly ranking
+              </span>
+            </div>
+          </div>
+          <Link href="/mock" className="btn-primary mock-banner-btn">
+            <i className="fas fa-play" /> Start Mock Exam
+          </Link>
+        </section>
+
+        <WeeklyDashboard
+          initialTop={weeklyTop}
+          weekLabel={weeklyWeekLabel}
+          totalPlayers={weeklyTotalPlayers}
+        />
 
         {recentSubjects.length > 0 && (
           <section className="recents-section">

@@ -3,6 +3,11 @@
 import { useState, useCallback } from "react";
 
 const STORAGE_KEY = "jamb-quiz-nickname";
+/**
+ * The quiz, comments and weekly ranking read the shorter `nickname` key.
+ * Writing both keeps the gate nickname and every leaderboard in sync.
+ */
+const SHARED_KEY = "nickname";
 
 /**
  * Hook for managing user nickname with localStorage persistence.
@@ -17,7 +22,11 @@ export function useNickname(): [
   const [nickname, setNickname] = useState<string>(() => {
     if (typeof window === "undefined") return "";
     try {
-      return localStorage.getItem(STORAGE_KEY) || "";
+      return (
+        localStorage.getItem(STORAGE_KEY) ||
+        localStorage.getItem(SHARED_KEY) ||
+        ""
+      );
     } catch {
       return "";
     }
@@ -30,6 +39,10 @@ export function useNickname(): [
     setNickname(value);
     try {
       localStorage.setItem(STORAGE_KEY, value);
+      localStorage.setItem(SHARED_KEY, value);
+      // Notify useLocalStorage("nickname") consumers in this tab.
+      window.dispatchEvent(new Event(`local-storage:${SHARED_KEY}`));
+      window.dispatchEvent(new Event(`local-storage:${STORAGE_KEY}`));
     } catch {
       // Ignore localStorage errors (private browsing, etc.)
     }
