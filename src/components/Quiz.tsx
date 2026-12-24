@@ -19,6 +19,7 @@ import { recordPracticeDay, getStreakInfo } from "@/lib/streak";
 import { useMounted } from "@/lib/use-mounted";
 import { whatsappShareHref } from "@/lib/whatsapp";
 import { trackShare } from "@/lib/client-tracking";
+import { hasDailyUnlock } from "@/lib/gate-storage";
 import { RichText } from "./RichText";
 import { Passage } from "./Passage";
 import { Comments } from "./Comments";
@@ -53,7 +54,7 @@ interface Props {
 export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Props) {
   const mounted = useMounted();
   const [phase, setPhase] = useState<Phase>(() => (autoStart ? "loading" : "idle"));
-  const [isGateOpen, setIsGateOpen] = useState(() => !autoStart);
+  const [isGateOpen, setIsGateOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quizId, setQuizId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<PublicQuestion[]>([]);
@@ -139,16 +140,27 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
     }
   }, [slug]);
 
+  // Direct visits open the unlock gate unless the daily gate was already
+  // completed today.
+  useEffect(() => {
+    if (autoStart) return;
+    if (hasDailyUnlock()) return;
+    const timer = setTimeout(() => {
+      setIsGateOpen(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [autoStart]);
+
   useEffect(() => {
     if (autoStartedRef.current) return;
     autoStartedRef.current = true;
 
     const sessionKey = "gate_unlocked_" + slug;
-    let isUnlocked = false;
+    let isUnlocked = hasDailyUnlock();
     if (typeof window !== "undefined") {
       try {
-        isUnlocked = sessionStorage.getItem(sessionKey) === "1";
-        if (isUnlocked) {
+        if (sessionStorage.getItem(sessionKey) === "1") {
+          isUnlocked = true;
           sessionStorage.removeItem(sessionKey);
         }
       } catch {
@@ -355,7 +367,16 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
             15 questions · 5 minutes · randomised every attempt. Your answers are
             graded on the server.
           </p>
-          <button className="btn-primary" onClick={() => setIsGateOpen(true)}>
+          <button
+            className="btn-primary"
+            onClick={() => {
+              if (hasDailyUnlock()) {
+                void start();
+              } else {
+                setIsGateOpen(true);
+              }
+            }}
+          >
             <i className="fas fa-play" /> Start quiz
           </button>
           {!nickname.trim() && (

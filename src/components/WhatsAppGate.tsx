@@ -12,6 +12,12 @@ import { useNickname } from "@/hooks/useNickname";
 import { useGateState } from "@/hooks/useGateState";
 import { CHANNELS, TELEGRAM_CHANNEL } from "@/lib/constants";
 import type { Channel } from "@/lib/constants";
+import {
+  getLocalDayKey,
+  hasDailyUnlock,
+  loadChannelStates,
+  markDailyUnlock,
+} from "@/lib/gate-storage";
 
 interface WhatsAppGateProps {
   subjectName: string;
@@ -36,19 +42,30 @@ export function WhatsAppGate({
   challengeInfo,
 }: WhatsAppGateProps) {
   // Hooks
-  const { channels, allReady, joinChannel } = useWhatsAppChannels(CHANNELS);
+  const { channels, allReady, joinChannel, resetAll } =
+    useWhatsAppChannels(CHANNELS);
   const [nickname, setNickname, getFinalNickname] = useNickname();
   const { step, goToNickname, unlock, close, reset } = useGateState(onUnlocked, onClose);
 
+  // Channel joins are scoped to the local calendar day. If midnight arrives
+  // while the gate is open, the visitor must join both channels again.
+  const channelsJoinedToday = useCallback(() => {
+    const stored = loadChannelStates();
+    return CHANNELS.every(
+      (c) => stored[c.id] === "done" || stored[c.id] === "pending"
+    );
+  }, []);
+
   // The hidden Telegram link on the Continue button only needs to be used
-  // once per browser session. The first tap opens Telegram; coming back (or a
-  // second tap if the browser blocked the new tab) unlocks the quiz.
+  // once per local day. The first tap opens Telegram; coming back (or a second
+  // tap if the browser blocked the new tab) unlocks the quiz.
   const telegramPendingRef = useRef(false);
   const telegramOpenedAtRef = useRef(0);
+  const dailyBypassRef = useRef(false);
 
   const hasTelegramAttempt = useCallback(() => {
     try {
-      return sessionStorage.getItem(TELEGRAM_ATTEMPT_KEY) === "1";
+      return sessionStorage.getItem(TELEGRAM_ATTEMPT_KEY) === getLocalDayKey();
     } catch {
       return false;
     }
@@ -56,13 +73,18 @@ export function WhatsAppGate({
 
   const rememberTelegramAttempt = useCallback(() => {
     try {
-      sessionStorage.setItem(TELEGRAM_ATTEMPT_KEY, "1");
+      sessionStorage.setItem(TELEGRAM_ATTEMPT_KEY, getLocalDayKey());
     } catch {
       /* ignore private-mode storage errors */
     }
   }, []);
 
   const finishGate = useCallback(() => {
+    if (!channelsJoinedToday()) {
+      resetAll();
+      reset();
+      return;
+    }
     // Returning visitors already have a nickname, so release the quiz straight
     // away. New visitors still get the nickname form before starting.
     const clean = nickname.trim();
@@ -70,18 +92,39 @@ export function WhatsAppGate({
       // Ensure older stored nicknames are mirrored to the shared key used by
       // the quiz, comments and weekly ranking.
       setNickname(clean);
+      markDailyUnlock();
       unlock(clean);
     } else {
       goToNickname();
     }
-  }, [nickname, setNickname, unlock, goToNickname]);
+  }, [
+    channelsJoinedToday,
+    resetAll,
+    reset,
+    nickname,
+    setNickname,
+    unlock,
+    goToNickname,
+  ]);
 
   // Reset step when gate opens (handles re-opening after successful unlock)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      dailyBypassRef.current = false;
+      return;
+    }
     reset();
     telegramPendingRef.current = false;
   }, [isOpen, reset]);
+
+  // If this browser already completed the gate today, skip the modal entirely
+  // (defensive fallback for paths that open the gate directly).
+  useEffect(() => {
+    if (!isOpen || dailyBypassRef.current) return;
+    if (!hasDailyUnlock()) return;
+    dailyBypassRef.current = true;
+    unlock(nickname.trim() || getFinalNickname());
+  }, [isOpen, nickname, getFinalNickname, unlock]);
 
   // Complete the gate when the visitor comes back from the Telegram channel.
   useEffect(() => {
@@ -113,6 +156,11 @@ export function WhatsAppGate({
 
   const handleContinue = () => {
     if (!allReady) return;
+    if (!channelsJoinedToday()) {
+      resetAll();
+      reset();
+      return;
+    }
     setNickname(nickname || "");
 
     if (!hasTelegramAttempt()) {
@@ -134,8 +182,14 @@ export function WhatsAppGate({
   };
 
   const handleStartQuiz = () => {
+    if (!channelsJoinedToday()) {
+      resetAll();
+      reset();
+      return;
+    }
     const raw = nickname.trim();
     if (raw) setNickname(raw);
+    markDailyUnlock();
     unlock(raw || getFinalNickname());
   };
 

@@ -25,6 +25,17 @@ import { getHypeResult } from "@/lib/hype";
 import { recordPracticeDay, getStreakInfo } from "@/lib/streak";
 import { whatsappShareHref } from "@/lib/whatsapp";
 import { trackShare } from "@/lib/client-tracking";
+import {
+  MOCK_GATE_SLUG,
+  saveGateSubject,
+  loadGateSubject,
+  clearGateSubject,
+  saveMockGateExtras,
+  loadMockGateExtras,
+  clearMockGateExtras,
+  clearChannelStates,
+  hasDailyUnlock,
+} from "@/lib/gate-storage";
 import { RichText } from "./RichText";
 import { Passage } from "./Passage";
 import { WhatsAppGate } from "./WhatsAppGate";
@@ -126,6 +137,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
   const subjectDeadlineRef = useRef(0);
   const perSubjectSecondsRef = useRef(DEFAULT_PER_SUBJECT_SECONDS);
   const lastTickRef = useRef(0);
+  const gateRestoredRef = useRef(false);
 
   const orderedSlugs = useMemo(
     () =>
@@ -143,8 +155,62 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
     });
   }
 
+  function clearMockGateState() {
+    clearGateSubject();
+    clearMockGateExtras();
+    clearChannelStates();
+  }
+
+  function openMockGate() {
+    if (orderedSlugs.length !== MOCK_SUBJECT_COUNT) return;
+    // Once the gate is completed it stays unlocked for the rest of the local
+    // day; no need to show the channel gate again.
+    if (hasDailyUnlock()) {
+      clearMockGateState();
+      void startMock();
+      return;
+    }
+    // Persist the gate + chosen subjects before a channel link can navigate
+    // away (or fall back to WhatsApp web), so Back returns to the gate.
+    saveGateSubject(MOCK_GATE_SLUG);
+    saveMockGateExtras(selectedExtras);
+    setGateOpen(true);
+  }
+
+  // Restore the unlock gate after a full reload/navigation from a channel
+  // link. Channel progress is restored separately by useWhatsAppChannels.
+  useEffect(() => {
+    if (gateRestoredRef.current) return;
+    if (!compulsorySubject) return;
+    gateRestoredRef.current = true;
+
+    if (loadGateSubject() !== MOCK_GATE_SLUG) return;
+    const available = new Set(optionalSubjects.map((s) => s.slug));
+    const restored = loadMockGateExtras()
+      .filter((slug) => available.has(slug))
+      .slice(0, MOCK_SUBJECT_COUNT - 1);
+
+    if (restored.length !== MOCK_SUBJECT_COUNT - 1) {
+      clearMockGateState();
+      return;
+    }
+    const timeout = setTimeout(() => {
+      setSelectedExtras(restored);
+      if (hasDailyUnlock()) {
+        // Completed in another tab today: keep the restored selection but skip
+        // the already-unlocked gate.
+        clearMockGateState();
+      } else {
+        setGateOpen(true);
+      }
+    }, 0);
+    return () => clearTimeout(timeout);
+  }, [compulsorySubject, optionalSubjects]);
+
   const startMock = useCallback(async () => {
     if (orderedSlugs.length !== MOCK_SUBJECT_COUNT) return;
+    clearGateSubject();
+    clearMockGateExtras();
     submitted.current = false;
     setPhase("loading");
     setError(null);
@@ -459,16 +525,22 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
     const canStart = Boolean(compulsorySubject) && remainingToPick === 0;
     return (
       <>
-        <WhatsAppGate
-          isOpen={gateOpen}
-          subjectName="JAMB Mock Exam"
-          subjectSlug="mock"
-          onClose={() => setGateOpen(false)}
-          onUnlocked={() => {
-            setGateOpen(false);
-            void startMock();
-          }}
-        />
+        {gateOpen && (
+          <WhatsAppGate
+            isOpen={gateOpen}
+            subjectName="JAMB Mock Exam"
+            subjectSlug="mock"
+            onClose={() => {
+              clearMockGateState();
+              setGateOpen(false);
+            }}
+            onUnlocked={() => {
+              clearMockGateState();
+              setGateOpen(false);
+              void startMock();
+            }}
+          />
+        )}
 
         <section className="mock-select arena-screen">
           <div className="arena-hero">
@@ -599,7 +671,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
                   type="button"
                   className="btn-primary mock-start-btn"
                   disabled={!canStart}
-                  onClick={() => setGateOpen(true)}
+                  onClick={openMockGate}
                 >
                   <i className="fas fa-play" /> Start Mock Exam
                 </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocalStorage } from "@/lib/use-local-storage";
@@ -9,10 +9,13 @@ import { WeeklyDashboard } from "./WeeklyRanking";
 import { getSubjectIcon } from "@/lib/subjects";
 import { useRecentSlugs, addRecentSubject, MAX_RECENTS } from "@/lib/recents";
 import {
+  MOCK_GATE_SLUG,
   saveGateSubject,
   loadGateSubject,
   clearGateSubject,
+  clearMockGateExtras,
   clearChannelStates,
+  hasDailyUnlock,
 } from "@/lib/gate-storage";
 import { getStreakInfo } from "@/lib/streak";
 import { useMounted } from "@/lib/use-mounted";
@@ -63,6 +66,52 @@ export function Home({
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [recentSlugs, , clearRecents] = useRecentSlugs();
 
+  const proceedToQuiz = useCallback(
+    (subject: SubjectRow) => {
+      const targetSlug = subject.slug;
+      clearGateSubject();
+      clearMockGateExtras();
+      clearChannelStates();
+      addRecentSubject(targetSlug);
+      if (typeof window !== "undefined") {
+        try {
+          sessionStorage.setItem("gate_unlocked_" + targetSlug, "1");
+        } catch {
+          /* ignore private mode storage errors */
+        }
+      }
+      const query = new URLSearchParams();
+      query.set("start", "1");
+      if (challengeInfo && challengeInfo.slug === targetSlug) {
+        query.set("challenger", challengeInfo.challenger);
+        query.set("score", challengeInfo.score);
+      }
+      setPendingSubject(null);
+      router.push(`/quiz/${encodeURIComponent(targetSlug)}?${query.toString()}`);
+    },
+    [challengeInfo, router]
+  );
+
+  const openGate = useCallback(
+    (subject: SubjectRow) => {
+      // Once the gate is completed it stays unlocked until the local day ends;
+      // the next day the visitor must join both channels again.
+      if (hasDailyUnlock()) {
+        proceedToQuiz(subject);
+        return;
+      }
+      const previousSlug = loadGateSubject();
+      if (previousSlug !== subject.slug) {
+        // Starting fresh (or a different subject) should not inherit old join
+        // progress.
+        clearChannelStates();
+      }
+      saveGateSubject(subject.slug);
+      setPendingSubject(subject);
+    },
+    [proceedToQuiz]
+  );
+
   // Listen for ?subject= in the URL (e.g. from shared /s/ links)
   useEffect(() => {
     if (typeof window === "undefined" || !subjects.length) return;
@@ -82,7 +131,7 @@ export function Home({
         return () => clearTimeout(timeout);
       }
     }
-  }, [subjects]);
+  }, [subjects, openGate]);
 
   // Restore the gate after a full page reload or navigation. This happens when
   // a channel link falls back to the WhatsApp web page and the visitor then
@@ -94,9 +143,19 @@ export function Home({
     const savedSlug = loadGateSubject();
     if (!savedSlug) return;
 
+    // If returning from a mock channel link lands on the home page, send the
+    // visitor back to /mock where the persisted unlock gate reopens.
+    if (savedSlug === MOCK_GATE_SLUG) {
+      const timeout = setTimeout(() => {
+        router.replace("/mock");
+      }, 0);
+      return () => clearTimeout(timeout);
+    }
+
     const match = subjects.find((s) => s.slug === savedSlug);
     if (!match) {
       clearGateSubject();
+      clearMockGateExtras();
       clearChannelStates();
       return;
     }
@@ -105,7 +164,7 @@ export function Home({
       setPendingSubject(match);
     }, 0);
     return () => clearTimeout(timeout);
-  }, [subjects]);
+  }, [subjects, router]);
 
   const recentSubjects = useMemo(() => {
     if (!mounted) return [];
@@ -115,44 +174,16 @@ export function Home({
       .slice(0, MAX_RECENTS);
   }, [mounted, recentSlugs, subjects]);
 
-  function openGate(subject: SubjectRow) {
-    const previousSlug = loadGateSubject();
-    if (previousSlug !== subject.slug) {
-      // Starting fresh (or a different subject) should not inherit old join
-      // progress.
-      clearChannelStates();
-    }
-    saveGateSubject(subject.slug);
-    setPendingSubject(subject);
-  }
-
   function handleGateClosed() {
     clearGateSubject();
+    clearMockGateExtras();
     clearChannelStates();
     setPendingSubject(null);
   }
 
   function handleUnlocked() {
     if (!pendingSubject) return;
-    const targetSlug = pendingSubject.slug;
-    clearGateSubject();
-    clearChannelStates();
-    addRecentSubject(targetSlug);
-    if (typeof window !== "undefined") {
-      try {
-        sessionStorage.setItem("gate_unlocked_" + targetSlug, "1");
-      } catch {
-        /* ignore private mode storage errors */
-      }
-    }
-    const query = new URLSearchParams();
-    query.set("start", "1");
-    if (challengeInfo && challengeInfo.slug === targetSlug) {
-      query.set("challenger", challengeInfo.challenger);
-      query.set("score", challengeInfo.score);
-    }
-    setPendingSubject(null);
-    router.push(`/quiz/${encodeURIComponent(targetSlug)}?${query.toString()}`);
+    proceedToQuiz(pendingSubject);
   }
 
   async function share(slug: string) {

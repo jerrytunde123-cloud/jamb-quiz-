@@ -4,9 +4,10 @@ A modern rebuild of the UTME Lab quiz app: **Next.js 16 (App Router) + TypeScrip
 **Turso** (libSQL) for app data, and the
 **UTME Lab question API** for the question bank.
 
-Learners unlock the app by joining the WhatsApp channels, pick a nickname, choose a
-subject, and answer **15 questions in 5 minutes**. Scoring happens **on the server** —
-the answer key is never sent to the browser.
+Learners unlock the app each local day by joining the WhatsApp channels, pick a
+nickname, choose a subject, and answer **15 questions in 5 minutes**. Once unlocked,
+the gate stays open for the rest of the day and resets at midnight (local time).
+Scoring happens **on the server** — the answer key is never sent to the browser.
 
 ---
 
