@@ -369,7 +369,7 @@ export function WalletPanel({
             ) : (
               <>
                 <i className="fas fa-credit-card" /> Top up{" "}
-                {topupValid ? formatNaira(amountKobo) : ""} with Paystack
+                {topupValid ? formatNaira(amountKobo) : ""}
               </>
             )}
           </button>
@@ -462,7 +462,7 @@ export function WalletPanel({
                     </>
                   ) : (
                     <>
-                      <i className="fas fa-credit-card" /> Pay with Paystack
+                      <i className="fas fa-credit-card" /> Pay online or pay now
                     </>
                   )}
                 </button>

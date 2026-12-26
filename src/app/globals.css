@@ -2619,21 +2619,6 @@ body.arena-quiz-active .arena {
    weekly wallet rewards.
    ========================================================================== */
 
-.hero-pricing {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 10px !important;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(245, 166, 35, 0.35);
-  background: rgba(245, 166, 35, 0.1);
-  color: #ffd18a !important;
-  font-size: 11.5px !important;
-  font-weight: 700;
-}
-.hero-pricing i { color: #f5a623; }
-
 /* Wallet chip ------------------------------------------------------------- */
 .wallet-chip {
   display: inline-flex;

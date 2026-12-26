@@ -203,11 +203,11 @@ function PaywallDialog({ onClose, onUnlocked }: Omit<PaywallProps, "isOpen">) {
                     {paystackBusy ? (
                       <>
                         <i className="fas fa-circle-notch fa-spin" /> Starting
-                        Paystack…
+                        checkout…
                       </>
                     ) : (
                       <>
-                        <i className="fas fa-credit-card" /> Pay with Paystack
+                        <i className="fas fa-credit-card" /> Pay online or pay now
                       </>
                     )}
                   </button>

@@ -201,10 +201,6 @@ export function Home({
       <section className="hero">
         <h2>PRACTICE 1000+ JAMB &amp; WAEC QUESTIONS</h2>
         <p>15 questions · 5 minutes · Randomised every attempt</p>
-        <p className="hero-pricing">
-          <i className="fas fa-gift" /> 1 free trial every day on any quiz or
-          mock · Unlimited from ₦100/day
-        </p>
         {mounted && streak > 0 ? (
           <div>
             <span className="streak-pill">
