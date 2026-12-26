@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { TrafficTracker } from "@/components/TrafficTracker";
+import { AccountProvider } from "@/components/AccountProvider";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -47,8 +48,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </head>
       <body>
-        <TrafficTracker />
-        {children}
+        <AccountProvider>
+          <TrafficTracker />
+          {children}
+        </AccountProvider>
       </body>
     </html>
   );

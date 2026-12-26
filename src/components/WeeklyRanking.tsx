@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { WeeklyRanking, WeeklyStanding } from "@/lib/types";
 import { useLocalStorage } from "@/lib/use-local-storage";
+import {
+  WEEKLY_WALLET_REWARDS_KOBO,
+  formatNaira,
+} from "@/lib/monetization-shared";
 
 const DEFAULT_POINTS_TABLE = [30, 20, 10];
 
@@ -56,6 +60,13 @@ function PodiumCard({
       </div>
       <div className="weekly-podium-pct">{row.percent}% accuracy</div>
       <div className="weekly-podium-points">+{row.points} pts</div>
+      {row.rank <= WEEKLY_WALLET_REWARDS_KOBO.length ? (
+        <div className="weekly-podium-wallet">
+          <i className="fas fa-wallet" />{" "}
+          {formatNaira(WEEKLY_WALLET_REWARDS_KOBO[row.rank - 1])} weekly
+          reward
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -115,7 +126,8 @@ export function WeeklyDashboard({
           </span>
           <h3 className="section-title">This Week&apos;s Top 3</h3>
           <p className="muted small">
-            {label} · Top 3 earn {pointsTable.join(" / ")} points
+            {label} · Top 3 earn {pointsTable.join(" / ")} points + ₦300 /
+            ₦200 / ₦100 wallet rewards
           </p>
         </div>
         <Link href="/weekly" className="weekly-head-link">
@@ -248,6 +260,16 @@ export function WeeklyBoard({ initial }: { initial: WeeklyRanking }) {
             </span>
           </span>
         </div>
+      </div>
+
+      <div className="weekly-reward-note">
+        <i className="fas fa-wallet" aria-hidden="true" />
+        <span>
+          Top 3 each week also receive{" "}
+          <strong>₦300 / ₦200 / ₦100</strong> in their wallet — paid
+          automatically once the week ends.
+        </span>
+        <Link href="/wallet">Open wallet →</Link>
       </div>
 
       {ranking.standings.length > 0 && (

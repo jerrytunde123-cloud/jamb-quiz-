@@ -201,6 +201,10 @@ export function Home({
       <section className="hero">
         <h2>PRACTICE 1000+ JAMB &amp; WAEC QUESTIONS</h2>
         <p>15 questions · 5 minutes · Randomised every attempt</p>
+        <p className="hero-pricing">
+          <i className="fas fa-gift" /> 1 free trial every day on any quiz or
+          mock · Unlimited from ₦100/day
+        </p>
         {mounted && streak > 0 ? (
           <div>
             <span className="streak-pill">
@@ -235,7 +239,8 @@ export function Home({
             <p className="assist-desc">
               Use of English (compulsory) + any 3 subjects · 15 questions and 5
               minutes per subject · 20 minutes total. The top 3 scorers each week
-              earn points and appear on everyone&apos;s dashboard.
+              earn points, wallet rewards (₦300 / ₦200 / ₦100) and appear on
+              everyone&apos;s dashboard.
             </p>
             <div className="assist-chips">
               <span>

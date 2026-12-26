@@ -9,6 +9,13 @@ nickname, choose a subject, and answer **15 questions in 5 minutes**. Once unloc
 the gate stays open for the rest of the day and resets at midnight (local time).
 Scoring happens **on the server** — the answer key is never sent to the browser.
 
+Practice is funded by a built-in wallet: every new learner starts with a
+**₦150 welcome bonus**, gets **one free trial per local day** on any subject
+quiz or full 4-subject mock, and can unlock unlimited access from **₦100/day**
+(Day Pass), **₦500/week** or **₦1,500/month** using their wallet or Paystack.
+The **top 3** of the weekly mock ranking receive **₦300 / ₦200 / ₦100** in
+their wallet once each completed week.
+
 ---
 
 ## Quick start
@@ -62,6 +69,7 @@ There is no local question seed: quiz questions come from the API, so
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run test:flow` | End-to-end check of the quiz + grading flow (hits the live question API) |
+| `npm run test:monetization` | Offline check of wallets, free trials, passes, test checkout and weekly payouts against a throwaway SQLite file |
 | `npm run db:push` | Apply `db/schema.sql` to Turso |
 | `npm run db:migrate` | Apply pending `db/migrations/*.sql` once each |
 
@@ -76,6 +84,8 @@ src/
     quiz/[subject]/page.tsx     # a quiz for one subject
     mock/page.tsx               # 4-subject JAMB mock exam (English compulsory)
     weekly/page.tsx             # weekly mock ranking + previous winners
+    wallet/page.tsx             # wallet balance, top-up, plans, transaction history
+    pay/[reference]/page.tsx    # local test-mode checkout when Paystack is not configured
     leaderboard/[subject]/      # leaderboard + comment wall
     sign-in/                    # Better Auth email/password
     admin/                      # admin overview
@@ -86,6 +96,12 @@ src/
       quiz/submit/              # POST grade an attempt
       mock/start/               # POST start a 4-subject mock (60 questions)
       mock/submit/              # POST grade a mock + refresh weekly ranking
+      account/                  # GET  wallet profile, pass/free-trial status, ledger
+      wallet/purchase/          # POST buy a plan from the wallet balance
+      payments/initialize/      # POST start a Paystack (or local test) checkout
+      payments/callback/        # GET  verify Paystack payment, credit wallet/pass
+      payments/webhook/         # POST Paystack webhook (HMAC SHA512 verified)
+      payments/mock-complete/   # POST local test-mode checkout completion
       weekly/                   # GET  current weekly mock ranking
       leaderboard/[subject]/    # GET  top attempts
       stats/[subject]/          # GET  attempts + likes
@@ -98,6 +114,9 @@ src/
     turso.ts                    # database access (Turso Cloud or local SQLite/libSQL)
     quiz.ts                     # quiz + mock domain logic — sessions, grading, leaderboards
     weekly.ts                   # weekly mock ranking, points and past winners
+    monetization.ts             # wallets, ledger, passes, free trials, Paystack, weekly payouts
+    monetization-shared.ts      # client-safe prices, plan metadata and formatters
+    request-user.ts             # anonymous `jamb_uid` cookie identity for wallets
     analytics.ts                # traffic + share analytics queries
     client-tracking.ts          # browser helpers for the analytics beacon
     utmelab.ts                  # UTME Lab question API client
@@ -163,18 +182,69 @@ ties are broken by fastest time and then earliest submission.
 
 * The **top 3** each week earn **30 / 20 / 10 points**; the snapshot is stored
   in `weekly_awards` so points accumulate across weeks.
+* The same **top 3** also receive **₦300 / ₦200 / ₦100** in their wallet. Payouts
+  run automatically once the week has ended (when the account, weekly page or a
+  new mock submission is loaded) and are recorded in `weekly_reward_payouts` so
+  each prize is paid at most once.
 * The home dashboard shows the current week's top 3 to **every visitor**, plus
   the signed-in nickname's own rank, score and weekly points.
 * `/weekly` shows the full standings, the points rules, the viewer's rank and
   previous weeks' top 3.
 
+### Monetization, wallet & Paystack
+
+Every browser gets an anonymous learner account backed by an httpOnly
+`jamb_uid` cookie (no sign-in needed). Wallets, passes, payments and trial usage
+are attached to that id; all amounts are stored in **kobo** (₦1 = 100 kobo).
+
+| Rule | Behaviour |
+| --- | --- |
+| Welcome bonus | First contact with `/api/account` (or any start route) creates the learner + wallet and credits **₦150** once |
+| Free trial | **One per local day** across subject quizzes and full mocks, consumed atomically at quiz/mock start (`daily_usage`). A failed start releases it |
+| Day Pass | **₦100** — unlimited access until the next local midnight |
+| Weekly Plan | **₦500** — 7 days unlimited; buying again while active extends the expiry |
+| Monthly Plan | **₦1,500** — 30 days unlimited; buying again while active extends the expiry |
+| Active pass | Unlimited starts; the daily free trial is not consumed while a pass is active |
+| Weekly rewards | Top 3 of each completed week get **₦300 / ₦200 / ₦100** in their wallet |
+
+**How payment works**
+
+* Learners can top up their wallet (₦100 minimum) or buy a plan directly with
+  **Paystack**: `POST /api/payments/initialize` creates a `payments` row and
+  calls Paystack's `/transaction/initialize`, then redirects to the hosted
+  checkout. When a wallet balance covers a plan it can also be bought instantly
+  from the wallet (`POST /api/wallet/purchase`).
+* Paystack redirects back to `GET /api/payments/callback?reference=…`, which
+  calls `/transaction/verify/:reference` and checks **status, amount and
+  currency** against the stored payment before crediting the wallet or granting
+  the pass.
+* `POST /api/payments/webhook` handles `charge.success` with Paystack's
+  `x-paystack-signature` HMAC SHA512 check. Callback and webhook share the same
+  idempotent settlement code, so either (or both) can arrive first.
+* Wallet credits/debits go through the append-only `wallet_transactions` ledger.
+  A runtime trigger (`trg_wallet_tx_apply`) updates `wallets.balance_kobo`
+  atomically; unique references make every credit/debit safe to retry, and
+  debits are conditional on sufficient balance.
+* The `Paywall` modal appears automatically whenever a quiz or mock start
+  returns **402 `PAYMENT_REQUIRED`**, offering wallet or Paystack payment for
+  the Day, Weekly and Monthly plans and retrying the start after a wallet
+  purchase. The gate → paywall → quiz order is preserved.
+* **Local preview without keys**: when `PAYSTACK_SECRET_KEY` is blank in
+  development (or `PAYSTACK_TEST_MODE=1` in a non-live build), checkout uses a
+  clearly labelled simulated page at `/pay/[reference]` that runs the same
+  settlement and crediting code. In production with no key, payments are
+  rejected with `503`. See `.env.example` for `PAYSTACK_SECRET_KEY`,
+  `PAYSTACK_CALLBACK_BASE_URL` / `NEXT_PUBLIC_APP_URL` and
+  `PAYSTACK_TEST_MODE`.
+
 ### Mock Arena (mobile-first Android experience)
 
-`/mock` and `/weekly` live in their own app-style shell (`ArenaShell`) instead
-of the desktop Success Academy layout: midnight-indigo aurora backdrop, violet
-/ cyan accents, lime points, a sticky app bar and a bottom tab bar
-(Home · Mock · Weekly). The home page keeps its identity but carries matching
-Mock Arena banner and weekly podium cards.
+`/mock`, `/weekly` and `/wallet` live in their own app-style shell
+(`ArenaShell`) instead of the desktop Success Academy layout: midnight-indigo
+aurora backdrop, violet / cyan accents, lime points, a sticky app bar with the
+wallet balance chip and a bottom tab bar (Home · Mock · Weekly · Wallet). The
+home page keeps its identity but carries matching Mock Arena banner, weekly
+podium cards and a wallet chip in the top bar.
 
 * Touch-first controls, 2-column subject picker, 5-column question palette,
   sticky quiz Previous / Next dock and larger option rows.
@@ -193,6 +263,13 @@ Mock Arena banner and weekly podium cards.
 | `attempts` | Graded single-subject attempts (subject slug, score, total, time, nickname) |
 | `mock_attempts` | Graded 4-subject mock attempts (total score, per-subject breakdown, week key, nickname) |
 | `weekly_awards` | Weekly top-3 snapshot with points (30 / 20 / 10 per week) |
+| `users` | Anonymous learner accounts (cookie id, ranking nickname) |
+| `wallets` | Wallet balance in kobo per learner (kept in sync by the ledger trigger) |
+| `wallet_transactions` | Append-only ledger: welcome bonus, top-ups, plan debits, weekly rewards |
+| `payments` | Paystack / local test payment intents and their status |
+| `passes` | Active unlimited passes (Day / Weekly / Monthly) with expiry epoch ms |
+| `daily_usage` | One free trial per learner per local day |
+| `weekly_reward_payouts` | Idempotency ledger for the ₦300 / ₦200 / ₦100 weekly wallet prizes |
 | `likes` | Per-subject like counter |
 | `comments` | Comment wall |
 | `app_cache` | Persistent LibSQL cache for subjects & questions |
@@ -257,7 +334,14 @@ The admin dashboard at `/admin` is protected by `ADMIN_KEY` from the environment
 
 * Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to real Turso Cloud credentials.
 * Run `npm run db:migrate` once when upgrading an existing database (this
-  includes `003-mock-weekly.sql` for mock attempts and weekly awards), then
-  `npm run db:push` and `npm run db:auth`.
-* Set `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, `JWT_SECRET` and `UTMELAB_API_KEY`.
-* The question API key is server-only. Do not prefix it with `NEXT_PUBLIC_`.
+  includes `003-mock-weekly.sql` for mock attempts and weekly awards and
+  `004-monetization.sql` for wallets, payments, passes, daily trials and weekly
+  payouts), then `npm run db:push` and `npm run db:auth`.
+* Set `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, `JWT_SECRET`, `UTMELAB_API_KEY`
+  and `PAYSTACK_SECRET_KEY` (server-only).
+* Add `https://your-domain.com/api/payments/webhook` as a Paystack webhook for
+  `charge.success`, and keep `PAYSTACK_CALLBACK_BASE_URL` /
+  `NEXT_PUBLIC_APP_URL` pointed at the public HTTPS origin so the callback
+  route is reachable. Do not enable `PAYSTACK_TEST_MODE` on a live deployment.
+* The question API key and Paystack secret key are server-only. Do not prefix
+  them with `NEXT_PUBLIC_`.

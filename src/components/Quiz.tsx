@@ -23,6 +23,8 @@ import { RichText } from "./RichText";
 import { Passage } from "./Passage";
 import { Comments } from "./Comments";
 import { WhatsAppGate } from "./WhatsAppGate";
+import { Paywall } from "./Paywall";
+import { useAccount } from "./AccountProvider";
 import { SponsorBanner } from "./SponsorBanner";
 
 /** The bank serves four-option rows and a few five-option cloze questions. */
@@ -52,8 +54,10 @@ interface Props {
  */
 export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Props) {
   const mounted = useMounted();
+  const { refresh: refreshAccount } = useAccount();
   const [phase, setPhase] = useState<Phase>(() => (autoStart ? "loading" : "idle"));
   const [isGateOpen, setIsGateOpen] = useState(false);
+  const [paywallOpen, setPaywallOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quizId, setQuizId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<PublicQuestion[]>([]);
@@ -116,11 +120,20 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
     setResultTab("review");
     setBestInfo(null);
     try {
-      const res = await fetch(`/api/quiz/${encodeURIComponent(slug)}`, {
-        cache: "no-store",
-      });
+      const res = await fetch(
+        `/api/quiz/${encodeURIComponent(
+          slug
+        )}?tzOffset=${new Date().getTimezoneOffset()}`,
+        { cache: "no-store" }
+      );
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
+        if (res.status === 402 || body?.code === "PAYMENT_REQUIRED") {
+          setPhase("idle");
+          setPaywallOpen(true);
+          void refreshAccount();
+          return;
+        }
         throw new Error(body?.error ?? "Could not start the quiz.");
       }
       const data = await res.json();
@@ -137,7 +150,7 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
       setError(e instanceof Error ? e.message : "Could not start the quiz.");
       setPhase("error");
     }
-  }, [slug]);
+  }, [slug, refreshAccount]);
 
   // Direct visits always show the gate so visitors can revisit the channels,
   // check their join status and share.
@@ -321,6 +334,15 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
           onClose={() => setIsGateOpen(false)}
           onUnlocked={() => {
             setIsGateOpen(false);
+            void start();
+          }}
+        />
+
+        <Paywall
+          isOpen={paywallOpen}
+          onClose={() => setPaywallOpen(false)}
+          onUnlocked={() => {
+            setPaywallOpen(false);
             void start();
           }}
         />

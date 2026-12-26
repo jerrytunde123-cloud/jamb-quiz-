@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:flow": "tsx scripts/test-flow.ts",
+    "test:monetization": "tsx scripts/test-monetization.ts",
     "db:push": "tsx scripts/push-schema.ts",
     "db:migrate": "tsx scripts/migrate.ts"
   },

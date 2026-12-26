@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getPastWeekWinners, getWeeklyRanking } from "@/lib/weekly";
 import { WeeklyBoard } from "@/components/WeeklyRanking";
 import { ArenaShell } from "@/components/ArenaShell";
+import { processPendingWeeklyRewards } from "@/lib/monetization";
 import type { PastWeekWinner } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -10,10 +11,20 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Weekly Mock Ranking · JAMB Practice",
   description:
-    "This week's JAMB mock exam rankings. The top 3 scorers earn points and appear on everyone's dashboard.",
+    "This week's JAMB mock exam rankings. The top 3 scorers earn points, wallet rewards and appear on everyone's dashboard.",
 };
 
 export default async function WeeklyPage() {
+  // Pay out any completed week's top-3 wallet rewards (idempotent).
+  try {
+    await processPendingWeeklyRewards();
+  } catch (err) {
+    console.warn(
+      "[rewards] weekly page payout failed:",
+      err instanceof Error ? err.message : err
+    );
+  }
+
   const [ranking, pastWinners] = await Promise.all([
     getWeeklyRanking({ limit: 100 }),
     getPastWeekWinners(12),
@@ -36,8 +47,8 @@ export default async function WeeklyPage() {
           <h1>Weekly Leaderboard</h1>
           <p>
             Ranked by your best 4-subject mock of the week (out of 60). Fastest
-            time breaks ties. Top 3 earn 30 / 20 / 10 points and appear on
-            everyone&apos;s dashboard.
+            time breaks ties. Top 3 earn 30 / 20 / 10 points, ₦300 / ₦200 / ₦100
+            wallet rewards and appear on everyone&apos;s dashboard.
           </p>
         </div>
         <Link href="/mock" className="btn-primary weekly-cta">

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { resolveSubject } from "@/lib/quiz";
 import { getSubjectIcon } from "@/lib/subjects";
 import { Quiz } from "@/components/Quiz";
+import { WalletChip } from "@/components/WalletChip";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,8 @@ export default async function QuizPage({
             <span>UTME LAB · JAMB/WAEC Practice</span>
           </div>
         </div>
-        <div className="quiz-meta" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div className="quiz-meta" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <WalletChip variant="home" />
           <span className="subject-pill">
             <i className={`fa-solid ${subject.icon || getSubjectIcon(subject.slug)}`} style={{ marginRight: 6 }} />
             {subject.name}

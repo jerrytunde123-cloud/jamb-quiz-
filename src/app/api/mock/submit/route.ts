@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { submitMockQuiz } from "@/lib/quiz";
+import {
+  processPendingWeeklyRewards,
+  syncUserNickname,
+} from "@/lib/monetization";
+import { resolveRequestUserId, withUserCookie } from "@/lib/request-user";
 
 export const dynamic = "force-dynamic";
 
@@ -17,15 +22,33 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
+  const { userId } = await resolveRequestUserId();
   const result = await submitMockQuiz({
     quizId: body.quizId ?? "",
     answers: body.answers ?? {},
     nickname: body.nickname,
     timeTaken: body.timeTaken,
+    userId,
   });
 
   if ("error" in result) {
-    return NextResponse.json({ error: result.error }, { status: 400 });
+    return withUserCookie(
+      NextResponse.json({ error: result.error }, { status: 400 }),
+      userId
+    );
   }
-  return NextResponse.json(result);
+
+  try {
+    await syncUserNickname(userId, body.nickname);
+    // When the first mock of a new week lands, pay last week's top 3 wallets
+    // (idempotent; also retried whenever the account/weekly pages are loaded).
+    await processPendingWeeklyRewards();
+  } catch (err) {
+    console.warn(
+      "[rewards] post-submit processing failed:",
+      err instanceof Error ? err.message : err
+    );
+  }
+
+  return withUserCookie(NextResponse.json(result), userId);
 }

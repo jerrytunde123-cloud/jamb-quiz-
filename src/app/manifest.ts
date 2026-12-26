@@ -20,7 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "UTME LAB · JAMB Mock Arena",
     short_name: "UTME LAB",
     description:
-      "Practice 4-subject JAMB mock exams and track your weekly ranking on UTME LAB.",
+      "Practice 4-subject JAMB mock exams, track your weekly ranking and manage your wallet on UTME LAB.",
     start_url: "/",
     scope: "/",
     display: "standalone",
@@ -41,6 +41,13 @@ export default function manifest(): MetadataRoute.Manifest {
         short_name: "Weekly",
         description: "See this week's top mock scorers",
         url: "/weekly",
+        icons,
+      },
+      {
+        name: "Wallet & Plans",
+        short_name: "Wallet",
+        description: "Top up your wallet and unlock unlimited practice",
+        url: "/wallet",
         icons,
       },
     ],

@@ -38,6 +38,8 @@ import {
 import { RichText } from "./RichText";
 import { Passage } from "./Passage";
 import { WhatsAppGate } from "./WhatsAppGate";
+import { Paywall } from "./Paywall";
+import { useAccount } from "./AccountProvider";
 import { SponsorBanner } from "./SponsorBanner";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
@@ -101,9 +103,11 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
     [subjects, compulsorySubject?.slug]
   );
 
+  const { refresh: refreshAccount } = useAccount();
   const [phase, setPhase] = useState<Phase>("select");
   const [selectedExtras, setSelectedExtras] = useState<string[]>([]);
   const [gateOpen, setGateOpen] = useState(false);
+  const [paywallOpen, setPaywallOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [quizId, setQuizId] = useState<string | null>(null);
@@ -208,10 +212,19 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
       const res = await fetch("/api/mock/start", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ subjects: orderedSlugs }),
+        body: JSON.stringify({
+          subjects: orderedSlugs,
+          tzOffset: new Date().getTimezoneOffset(),
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (res.status === 402 || data?.code === "PAYMENT_REQUIRED") {
+          setPhase("select");
+          setPaywallOpen(true);
+          void refreshAccount();
+          return;
+        }
         throw new Error(data?.error ?? "Could not start the mock exam.");
       }
       const payload = data as MockQuizPayload;
@@ -244,7 +257,7 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
       setError(e instanceof Error ? e.message : "Could not start the mock exam.");
       setPhase("error");
     }
-  }, [orderedSlugs]);
+  }, [orderedSlugs, refreshAccount]);
 
   const submit = useCallback(
     async (answersToSend: Record<string, number>) => {
@@ -528,6 +541,15 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
           />
         )}
 
+        <Paywall
+          isOpen={paywallOpen}
+          onClose={() => setPaywallOpen(false)}
+          onUnlocked={() => {
+            setPaywallOpen(false);
+            void startMock();
+          }}
+        />
+
         <section className="mock-select arena-screen">
           <div className="arena-hero">
             <span className="arena-eyebrow">
@@ -660,8 +682,9 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
                 </button>
               </div>
               <p className="muted small mock-select-note">
-                Top 3 scorers each week earn 30 / 20 / 10 points and appear on
-                everyone&apos;s dashboard.{" "}
+                Top 3 scorers each week earn 30 / 20 / 10 points plus ₦300 /
+                ₦200 / ₦100 wallet rewards, and appear on everyone&apos;s
+                dashboard.{" "}
                 <Link href="/weekly">View this week&apos;s ranking →</Link>
               </p>
             </>
@@ -832,11 +855,13 @@ export function MockExam({ subjects }: { subjects: MockSubjectRow[] }) {
             {result.weeklyPoints > 0 ? (
               <>
                 🎉 <strong>+{result.weeklyPoints} points</strong> earned this
-                week!
+                week! Top 3 also receive ₦300 / ₦200 / ₦100 in their wallet
+                when the week ends.
               </>
             ) : (
               <>
-                Top 3 this week earn 30 / 20 / 10 points.{" "}
+                Top 3 this week earn 30 / 20 / 10 points plus ₦300 / ₦200 / ₦100
+                wallet rewards.{" "}
                 <Link href="/weekly">See weekly ranking →</Link>
               </>
             )}
@@ -1338,7 +1363,7 @@ function MockWeeklyBoard() {
     <div className="mini-lb-wrap" style={{ margin: "14px 0" }}>
       <p className="muted small" style={{ marginBottom: 8 }}>
         {ranking.weekLabel} · best mock of the week · top 3 earn 30 / 20 / 10
-        points
+        points + ₦300 / ₦200 / ₦100 wallet rewards
       </p>
       <div className="lb-list">
         {ranking.standings.map((row) => {

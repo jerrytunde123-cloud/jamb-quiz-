@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { WalletChip } from "./WalletChip";
 
 /**
  * Mock Arena app shell.
@@ -15,6 +16,7 @@ export function ArenaShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
   const onWeekly = pathname.startsWith("/weekly");
   const onMock = pathname.startsWith("/mock");
+  const onWallet = pathname.startsWith("/wallet");
 
   return (
     <div className="arena">
@@ -37,6 +39,7 @@ export function ArenaShell({ children }: { children: ReactNode }) {
             <small>UTME LAB · JAMB CBT</small>
           </span>
         </Link>
+        <WalletChip variant="arena" />
         <Link
           href={onWeekly ? "/mock" : "/weekly"}
           className="arena-icon-btn"
@@ -72,6 +75,14 @@ export function ArenaShell({ children }: { children: ReactNode }) {
         >
           <i className="fas fa-trophy" />
           <span>Weekly</span>
+        </Link>
+        <Link
+          href="/wallet"
+          className={`arena-tab ${onWallet ? "active" : ""}`}
+          aria-current={onWallet ? "page" : undefined}
+        >
+          <i className="fas fa-wallet" />
+          <span>Wallet</span>
         </Link>
       </nav>
     </div>
