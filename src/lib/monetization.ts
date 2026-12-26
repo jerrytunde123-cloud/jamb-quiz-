@@ -15,6 +15,7 @@
  */
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { query, queryOne, run } from "./turso";
+import { getConfiguredPublicBaseUrl } from "./public-url";
 import {
   ensureMockTables,
   getWeekKey,
@@ -307,12 +308,7 @@ export function isPaystackTestMode(): boolean {
 }
 
 function callbackBaseUrl(origin: string): string {
-  const explicit = (
-    process.env.PAYSTACK_CALLBACK_BASE_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    ""
-  ).trim();
-  const base = explicit || origin || "http://localhost:3000";
+  const base = getConfiguredPublicBaseUrl() || origin || "http://localhost:3000";
   return base.replace(/\/+$/, "");
 }
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyAndSettlePayment } from "@/lib/monetization";
+import { getPublicBaseUrl } from "@/lib/public-url";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const reference = (url.searchParams.get("reference") || "").trim();
-  const origin = url.origin;
+  const publicBaseUrl = getPublicBaseUrl(req);
 
   let target = "/wallet?payment=failed";
   try {
@@ -40,5 +41,5 @@ export async function GET(req: Request) {
     target = `/wallet?payment=failed&reference=${encodeURIComponent(reference)}`;
   }
 
-  return NextResponse.redirect(new URL(target, origin));
+  return NextResponse.redirect(new URL(target, publicBaseUrl));
 }

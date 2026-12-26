@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { PaymentError, initializePayment } from "@/lib/monetization";
+import { getPublicBaseUrl } from "@/lib/public-url";
 import { resolveRequestUserId, withUserCookie } from "@/lib/request-user";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
         amountKobo: body.amountKobo,
         tzOffset: body.tzOffset,
       },
-      { origin: new URL(req.url).origin }
+      { origin: getPublicBaseUrl(req) }
     );
     return withUserCookie(NextResponse.json(result), userId);
   } catch (err) {

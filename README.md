@@ -221,6 +221,11 @@ are attached to that id; all amounts are stored in **kobo** (₦1 = 100 kobo).
   calls `/transaction/verify/:reference` and checks **status, amount and
   currency** against the stored payment before crediting the wallet or granting
   the pass.
+* The public callback base comes from `PAYSTACK_CALLBACK_BASE_URL`, then
+  `NEXT_PUBLIC_APP_URL`, then Render's automatic `RENDER_EXTERNAL_URL`, then
+  the request's forwarded host/protocol headers. This keeps callbacks and
+  post-payment redirects on the public HTTPS domain instead of Render's
+  internal `localhost:10000` port.
 * `POST /api/payments/webhook` handles `charge.success` with Paystack's
   `x-paystack-signature` HMAC SHA512 check. Callback and webhook share the same
   idempotent settlement code, so either (or both) can arrive first.

@@ -18,6 +18,9 @@ process.env.TURSO_AUTH_TOKEN = "";
 delete process.env.PAYSTACK_SECRET_KEY;
 delete process.env.PAYSTACK_TEST_MODE;
 delete process.env.PAYSTACK_CUSTOMER_EMAIL;
+delete process.env.PAYSTACK_CALLBACK_BASE_URL;
+delete process.env.NEXT_PUBLIC_APP_URL;
+delete process.env.RENDER_EXTERNAL_URL;
 
 let failures = 0;
 
@@ -366,6 +369,81 @@ async function main() {
   const sig = createHmac("sha512", secret).update(body).digest("hex");
   check(money.isValidPaystackSignature(body, sig, secret), "Valid webhook signature accepted");
   check(!money.isValidPaystackSignature(body, "deadbeef", secret), "Invalid webhook signature rejected");
+  const { getPublicBaseUrl } = await import("../src/lib/public-url");
+  const renderProxyRequest = new Request(
+    "http://localhost:10000/api/payments/initialize",
+    {
+      headers: {
+        host: "localhost:10000",
+        "x-forwarded-host": "success-academy.onrender.com",
+        "x-forwarded-proto": "https",
+      },
+    }
+  );
+  check(
+    getPublicBaseUrl(renderProxyRequest) ===
+      "https://success-academy.onrender.com",
+    "Render proxy headers beat the internal localhost origin"
+  );
+  process.env.RENDER_EXTERNAL_URL = "https://success-academy.onrender.com/";
+  check(
+    getPublicBaseUrl(renderProxyRequest) ===
+      "https://success-academy.onrender.com",
+    "RENDER_EXTERNAL_URL is used automatically when no explicit URL is set"
+  );
+  process.env.PAYSTACK_CALLBACK_BASE_URL = "https://quiz.example.com/";
+  check(
+    getPublicBaseUrl(renderProxyRequest) === "https://quiz.example.com",
+    "PAYSTACK_CALLBACK_BASE_URL overrides automatic origins"
+  );
+  delete process.env.PAYSTACK_CALLBACK_BASE_URL;
+
+  process.env.PAYSTACK_SECRET_KEY = "sk_test_dummy";
+  const paystackBodies: Record<string, unknown>[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_input, init) => {
+    paystackBodies.push(JSON.parse(String(init?.body || "{}")));
+    return new Response(
+      JSON.stringify({
+        status: true,
+        data: {
+          authorization_url: "https://checkout.paystack.com/test",
+          access_code: "test",
+        },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  }) as typeof fetch;
+  try {
+    const renderInit = await money.initializePayment(
+      userB,
+      { purpose: "wallet_topup", amountKobo: 20_000, tzOffset: -60 },
+      { origin: "https://localhost:10000" }
+    );
+    check(
+      renderInit.mode === "paystack" &&
+        renderInit.authorizationUrl === "https://checkout.paystack.com/test",
+      "Real Paystack checkout starts with a server-side key"
+    );
+    check(
+      paystackBodies[0]?.callback_url ===
+        `https://success-academy.onrender.com/api/payments/callback?reference=${encodeURIComponent(
+          renderInit.reference
+        )}`,
+      "Paystack initialize sends the public Render callback URL"
+    );
+    check(
+      paystackBodies[0]?.email === "successacademy@gmail.com",
+      "Real Paystack checkout uses the permanent academy email"
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.PAYSTACK_SECRET_KEY;
+    delete process.env.RENDER_EXTERNAL_URL;
+    delete process.env.PAYSTACK_CALLBACK_BASE_URL;
+    delete process.env.NEXT_PUBLIC_APP_URL;
+  }
+
   check(
     shared.formatNaira(15_000) === "₦150" && shared.formatSignedNaira(-10_000) === "-₦100",
     "Naira formatting"
