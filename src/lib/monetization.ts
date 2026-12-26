@@ -280,6 +280,20 @@ export function isPaystackConfigured(): boolean {
   return Boolean(getPaystackSecret());
 }
 
+const DEFAULT_PAYSTACK_CUSTOMER_EMAIL = "successacademy@gmail.com";
+
+/**
+ * Paystack requires a customer email on every checkout. All payments are for
+ * Success Academy, so use one permanent academy email instead of exposing an
+ * anonymous browser id. Override with PAYSTACK_CUSTOMER_EMAIL if needed.
+ */
+export function getPaystackCustomerEmail(): string {
+  return (
+    (process.env.PAYSTACK_CUSTOMER_EMAIL || "").trim() ||
+    DEFAULT_PAYSTACK_CUSTOMER_EMAIL
+  );
+}
+
 /**
  * Local/dev checkout simulation is enabled when no Paystack key is configured.
  * It is off in production unless PAYSTACK_TEST_MODE=1 is explicitly set.
@@ -1037,8 +1051,8 @@ export async function initializePayment(
   }
 
   const secret = getPaystackSecret();
-  const email =
-    String(userRow?.email || "").trim() || `${userId}@utmelab.app`;
+  // Permanent Success Academy customer email for the Paystack checkout.
+  const email = getPaystackCustomerEmail();
   const callbackUrl = `${callbackBaseUrl(opts.origin)}/api/payments/callback?reference=${encodeURIComponent(
     reference
   )}`;

@@ -17,17 +17,17 @@ export const metadata: Metadata = {
   applicationName: "UTME LAB",
   title: "SUCCESS ACADEMY · UTME LAB — JAMB/WAEC Practice Quiz",
   description:
-    "Practice 1000+ JAMB & WAEC questions. 15 questions · 5 minutes · randomised every attempt.",
+    "Practice JAMB & WAEC 2027 questions. 15 questions · 5 minutes · randomised every attempt.",
   openGraph: {
     title: "SUCCESS ACADEMY · UTME LAB",
-    description: "Practice 1000+ JAMB & WAEC questions. 15 questions · 5 minutes. Challenge your friends!",
+    description: "Practice JAMB & WAEC 2027 questions. 15 questions · 5 minutes. Challenge your friends!",
     images: [{ url: "/logo.png", width: 500, height: 500, alt: "Success Academy UTME Lab" }],
     type: "website",
   },
   twitter: {
     card: "summary",
     title: "SUCCESS ACADEMY · UTME LAB",
-    description: "Practice 1000+ JAMB & WAEC questions. 15 questions · 5 minutes.",
+    description: "Practice JAMB & WAEC 2027 questions. 15 questions · 5 minutes.",
     images: ["/logo.png"],
   },
   icons: {

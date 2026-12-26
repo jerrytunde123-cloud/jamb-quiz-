@@ -462,7 +462,7 @@ export function WalletPanel({
                     </>
                   ) : (
                     <>
-                      <i className="fas fa-credit-card" /> Pay online or pay now
+                      <i className="fas fa-credit-card" /> Pay online
                     </>
                   )}
                 </button>

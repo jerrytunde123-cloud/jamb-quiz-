@@ -214,6 +214,9 @@ are attached to that id; all amounts are stored in **kobo** (₦1 = 100 kobo).
   calls Paystack's `/transaction/initialize`, then redirects to the hosted
   checkout. When a wallet balance covers a plan it can also be bought instantly
   from the wallet (`POST /api/wallet/purchase`).
+* Checkout uses the permanent Success Academy customer email
+  (`successacademy@gmail.com` by default; override with
+  `PAYSTACK_CUSTOMER_EMAIL`) so Paystack never shows an anonymous learner id.
 * Paystack redirects back to `GET /api/payments/callback?reference=…`, which
   calls `/transaction/verify/:reference` and checks **status, amount and
   currency** against the stored payment before crediting the wallet or granting

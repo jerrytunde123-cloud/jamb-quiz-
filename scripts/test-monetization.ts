@@ -17,6 +17,7 @@ process.env.TURSO_DATABASE_URL = `file:${dbFile}`;
 process.env.TURSO_AUTH_TOKEN = "";
 delete process.env.PAYSTACK_SECRET_KEY;
 delete process.env.PAYSTACK_TEST_MODE;
+delete process.env.PAYSTACK_CUSTOMER_EMAIL;
 
 let failures = 0;
 
@@ -198,6 +199,16 @@ async function main() {
   );
 
   console.log("\nTest-mode Paystack checkout");
+  check(
+    money.getPaystackCustomerEmail() === "successacademy@gmail.com",
+    "Paystack checkout uses the permanent Success Academy email"
+  );
+  process.env.PAYSTACK_CUSTOMER_EMAIL = "payments@successacademy.ng";
+  check(
+    money.getPaystackCustomerEmail() === "payments@successacademy.ng",
+    "PAYSTACK_CUSTOMER_EMAIL overrides the default"
+  );
+  delete process.env.PAYSTACK_CUSTOMER_EMAIL;
   const initTopup = await money.initializePayment(
     userB,
     { purpose: "wallet_topup", amountKobo: 25_000, tzOffset: -60 },

@@ -199,7 +199,7 @@ export function Home({
   return (
     <>
       <section className="hero">
-        <h2>PRACTICE 1000+ JAMB &amp; WAEC QUESTIONS</h2>
+        <h2>PRACTICE JAMB &amp; WAEC 2027 QUESTIONS</h2>
         <p>15 questions · 5 minutes · Randomised every attempt</p>
         {mounted && streak > 0 ? (
           <div>

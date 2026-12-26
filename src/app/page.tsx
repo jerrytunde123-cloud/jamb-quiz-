@@ -12,10 +12,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "SUCCESS ACADEMY · UTME LAB — JAMB/WAEC Practice",
   description:
-    "Practice 1000+ JAMB & WAEC questions. 15 questions · 5 minutes · randomised every attempt.",
+    "Practice JAMB & WAEC 2027 questions. 15 questions · 5 minutes · randomised every attempt.",
   openGraph: {
     title: "SUCCESS ACADEMY · UTME LAB — JAMB/WAEC Practice",
-    description: "Practice 1000+ JAMB & WAEC questions. 15 questions · 5 minutes · randomised every attempt.",
+    description: "Practice JAMB & WAEC 2027 questions. 15 questions · 5 minutes · randomised every attempt.",
     images: [{ url: "/logo.png", width: 500, height: 500, alt: "Success Academy Logo" }],
   },
 };
