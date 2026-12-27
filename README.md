@@ -118,6 +118,7 @@ src/
     monetization-shared.ts      # client-safe prices, plan metadata and formatters
     request-user.ts             # anonymous `jamb_uid` cookie identity for wallets
     analytics.ts                # traffic + share analytics queries
+    admin.ts                    # admin revenue, learner, payment and rewards overview
     client-tracking.ts          # browser helpers for the analytics beacon
     utmelab.ts                  # UTME Lab question API client
     auth.ts                     # Admin key guard
@@ -331,9 +332,13 @@ Notes:
 The admin dashboard at `/admin` is protected by `ADMIN_KEY` from the environment.
 
 * `ADMIN_KEY` — Secret password string to view operations and statistics dashboard.
-* The admin dashboard shows: total attempts recorded, live subjects, total likes, comments, cached question pools in database, and a table of the most practiced subjects with average scores.
-* A traffic panel shows overall page views and unique visitors, today/7-day/30-day totals, a per-day breakdown for the last 30 days, and the busiest pages.
-* A shares panel counts WhatsApp, Telegram and copied-link actions per subject, and a comments panel lists the latest comments from every subject.
+* The upgraded **Admin Command Center** at `/admin` uses the midnight-indigo Mock Arena visual language with a responsive layout, section navigation and quick actions (`Sync Question Bank`, `Run weekly rewards`, `Refresh`, `Lock`).
+* **Revenue & Payments** shows successful Paystack collections (today / 7 days / 30 days / all time), payment success rate, pending/failed counts, wallet liability, product mix by purpose and a live recent-payments table. Pending Paystack rows include a **Verify** action that re-runs the idempotent server-side verification and settles the wallet/pass if Paystack confirms success.
+* **Learners & Access** shows signup growth, active passes (day/week/month), free-trial consumption, mock attempts, recent learner profiles, the current week's podium and the weekly reward payout ledger.
+* **Traffic, Shares & Comments** keep the first-party analytics: 30-day page-view chart and daily table, busiest pages, share totals/recent share taps and the latest comments.
+* **Subjects & Content** shows most practiced subjects with average scores, question-bank health, cached pools and the live subject catalog.
+* **Share Link Studio** lets admins filter subjects, copy individual or all filtered links, and blast challenge links to WhatsApp or Telegram.
+* The weekly rewards action is idempotent and only settles awards for completed weeks, matching the automatic payout logic.
 * Page views and share clicks are written to the `page_views` and `shares` tables. The tables are created automatically on first use; run `npm run db:migrate` to add them ahead of time.
 
 ---

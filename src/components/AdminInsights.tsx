@@ -1,8 +1,8 @@
 import type { SubjectSummary } from "@/lib/types";
-import type { AdminInsights } from "@/lib/analytics";
+import type { AdminInsights as AdminInsightsData } from "@/lib/analytics";
 
 interface Props {
-  insights: AdminInsights;
+  insights: AdminInsightsData;
   subjects: SubjectSummary[];
 }
 
@@ -28,9 +28,23 @@ function formatDay(day: string): string {
   return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 }
 
+function formatShortDay(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return day;
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+}
+
 function formatStamp(value: string): string {
-  if (!value) return "—";
-  return `${value.slice(0, 16).replace("T", " ")} UTC`;
+  const raw = (value || "").trim();
+  if (!raw) return "—";
+  const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw)
+    ? `${raw.replace(" ", "T")}Z`
+    : raw;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return raw;
+  const hh = String(date.getUTCHours()).padStart(2, "0");
+  const mm = String(date.getUTCMinutes()).padStart(2, "0");
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}, ${hh}:${mm} UTC`;
 }
 
 function platformLabel(platform: string): string {
@@ -40,10 +54,10 @@ function platformLabel(platform: string): string {
   return platform || "Other";
 }
 
-function platformColor(platform: string): string {
-  if (platform === "whatsapp") return "#25d366";
-  if (platform === "telegram") return "#229ed9";
-  return "var(--primary)";
+function platformClass(platform: string): string {
+  if (platform === "whatsapp") return "is-whatsapp";
+  if (platform === "telegram") return "is-telegram";
+  return "is-copy";
 }
 
 function kindLabel(kind: string): string {
@@ -52,59 +66,46 @@ function kindLabel(kind: string): string {
   return kind || "Share";
 }
 
-const cardStyle: React.CSSProperties = {
-  background: "var(--card)",
-  border: "1px solid var(--border)",
-  borderRadius: "var(--radius)",
-  padding: 18,
-  textAlign: "center",
-};
+function SectionHead({
+  eyebrow,
+  title,
+  description,
+  icon,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  icon: string;
+}) {
+  return (
+    <div className="admin-section-head">
+      <div>
+        <span className="admin-eyebrow">
+          <i className={`fas ${icon}`} /> {eyebrow}
+        </span>
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </div>
+    </div>
+  );
+}
 
-const tableStyle: React.CSSProperties = {
-  width: "100%",
-  borderCollapse: "collapse",
-  fontSize: 13,
-  background: "var(--card)",
-  border: "1px solid var(--border)",
-  borderRadius: "var(--radius)",
-};
-
-const thStyle: React.CSSProperties = {
-  padding: "10px 14px",
-  textAlign: "left",
-  color: "var(--muted)",
-  fontWeight: 600,
-  whiteSpace: "nowrap",
-};
-
-const tdStyle: React.CSSProperties = {
-  padding: "10px 14px",
-  borderTop: "1px solid var(--border)",
-  verticalAlign: "top",
-};
-
-function Stat({
+function InsightStat({
   label,
   value,
   hint,
-  color = "var(--primary)",
+  tone = "plain",
 }: {
   label: string;
   value: number | string;
   hint?: string;
-  color?: string;
+  tone?: "violet" | "cyan" | "lime" | "gold" | "pink" | "plain";
 }) {
   return (
-    <div style={cardStyle}>
-      <div style={{ fontSize: 26, fontWeight: 800, color }}>{value}</div>
-      <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
-        {label}
-      </div>
-      {hint ? (
-        <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 2 }}>
-          {hint}
-        </div>
-      ) : null}
+    <div className={`admin-mini-stat tone-${tone}`}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      {hint ? <small>{hint}</small> : null}
     </div>
   );
 }
@@ -125,385 +126,363 @@ export function AdminInsights({ insights, subjects }: Props) {
   }
 
   const daily = [...traffic.daily].reverse();
-  const maxViews = Math.max(1, ...traffic.daily.map((row) => row.views));
+  const chronological = [...traffic.daily];
+  const maxViews = Math.max(1, ...chronological.map((row) => row.views));
 
   return (
     <>
-      <section style={{ marginBottom: 34 }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "baseline",
-            flexWrap: "wrap",
-            gap: 8,
-            marginBottom: 12,
-          }}
-        >
-          <h4 style={{ fontSize: 15, margin: 0, color: "var(--text)" }}>
-            <i
-              className="fas fa-chart-line"
-              style={{ marginRight: 8, color: "var(--primary)" }}
-            />
-            Website Traffic
-          </h4>
-          <span className="muted small">
-            Overall + per day · days shown in UTC
-          </span>
-        </div>
+      <section id="traffic" className="admin-section">
+        <SectionHead
+          eyebrow="Analytics"
+          title="Website Traffic"
+          description="First-party page views and unique visitors across the public site. Days are grouped in UTC."
+          icon="fa-chart-line"
+        />
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
-            gap: 12,
-            marginBottom: 18,
-          }}
-        >
-          <Stat label="Total Page Views" value={traffic.totalViews} />
-          <Stat
-            label="Unique Visitors"
-            value={traffic.uniqueVisitors}
-            color="var(--accent)"
+        <div className="admin-mini-grid">
+          <InsightStat
+            label="Total page views"
+            value={traffic.totalViews.toLocaleString("en-NG")}
+            tone="violet"
           />
-          <Stat
-            label="Views Today"
-            value={traffic.viewsToday}
+          <InsightStat
+            label="Unique visitors"
+            value={traffic.uniqueVisitors.toLocaleString("en-NG")}
+            tone="cyan"
+          />
+          <InsightStat
+            label="Views today"
+            value={traffic.viewsToday.toLocaleString("en-NG")}
             hint="since 00:00 UTC"
+            tone="gold"
           />
-          <Stat
-            label="Visitors Today"
-            value={traffic.visitorsToday}
+          <InsightStat
+            label="Visitors today"
+            value={traffic.visitorsToday.toLocaleString("en-NG")}
             hint="since 00:00 UTC"
-            color="var(--accent)"
+            tone="lime"
           />
-          <Stat label="Last 7 Days" value={traffic.views7} hint="page views" />
-          <Stat
-            label="Visitors · 7 Days"
-            value={traffic.visitors7}
-            color="var(--accent)"
+          <InsightStat
+            label="Views · 7 days"
+            value={traffic.views7.toLocaleString("en-NG")}
+            tone="violet"
           />
-          <Stat label="Last 30 Days" value={traffic.views30} hint="page views" />
-          <Stat
-            label="Visitors · 30 Days"
-            value={traffic.visitors30}
-            color="var(--accent)"
+          <InsightStat
+            label="Visitors · 7 days"
+            value={traffic.visitors7.toLocaleString("en-NG")}
+            tone="cyan"
+          />
+          <InsightStat
+            label="Views · 30 days"
+            value={traffic.views30.toLocaleString("en-NG")}
+            tone="gold"
+          />
+          <InsightStat
+            label="Visitors · 30 days"
+            value={traffic.visitors30.toLocaleString("en-NG")}
+            tone="lime"
           />
         </div>
 
         {traffic.totalViews === 0 ? (
-          <div
-            style={{
-              ...cardStyle,
-              textAlign: "left",
-              color: "var(--muted)",
-              fontSize: 13,
-            }}
-          >
-            <i className="fas fa-info-circle" style={{ marginRight: 8 }} />
-            No traffic recorded yet. Page views start appearing here after the
-            first visit to the public site.
+          <div className="admin-card">
+            <div className="admin-empty">
+              <i className="fas fa-chart-simple" /> No traffic recorded yet. Page
+              views appear here after the first visit to the public site.
+            </div>
           </div>
         ) : (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-              gap: 16,
-              alignItems: "start",
-            }}
-          >
-            <div style={{ overflowX: "auto", maxHeight: 430, overflowY: "auto" }}>
-              <table style={tableStyle}>
-                <thead>
-                  <tr>
-                    <th style={thStyle}>Day</th>
-                    <th style={thStyle}>Views</th>
-                    <th style={thStyle}>Visitors</th>
-                    <th style={{ ...thStyle, width: "32%" }}>Trend</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {daily.map((row) => (
-                    <tr key={row.date}>
-                      <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
-                        {formatDay(row.date)}
-                      </td>
-                      <td style={tdStyle}>{row.views}</td>
-                      <td style={tdStyle}>{row.visitors}</td>
-                      <td style={tdStyle}>
-                        <div
-                          style={{
-                            height: 6,
-                            background: "var(--border)",
-                            borderRadius: 999,
-                            overflow: "hidden",
-                          }}
-                        >
+          <>
+            <div className="admin-card admin-chart-card">
+              <div className="admin-card-head">
+                <div>
+                  <h3>
+                    <i className="fas fa-chart-column" /> 30-day page views
+                  </h3>
+                  <p>Hover or tap a bar for visitors and the exact date.</p>
+                </div>
+                <span className="admin-chip">
+                  Peak {maxViews.toLocaleString("en-NG")} views/day
+                </span>
+              </div>
+
+              <div className="admin-chart-scroll">
+                <div className="admin-chart">
+                  {chronological.map((row) => {
+                    const height = Math.round((row.views / maxViews) * 100);
+                    return (
+                      <div
+                        className="admin-chart-col"
+                        key={row.date}
+                        title={`${formatDay(row.date)} · ${row.views} views · ${row.visitors} visitors`}
+                      >
+                        <div className="admin-chart-bar-wrap">
                           <div
+                            className={`admin-chart-bar ${
+                              row.views === 0 ? "is-zero" : ""
+                            }`}
                             style={{
-                              width: `${Math.max(
-                                row.views > 0 ? 4 : 0,
-                                Math.round((row.views / maxViews) * 100)
+                              height: `${Math.max(
+                                row.views > 0 ? 5 : 2,
+                                height
                               )}%`,
-                              height: "100%",
-                              background: "var(--primary-gradient)",
-                              borderRadius: 999,
                             }}
                           />
                         </div>
+                        <span className="admin-chart-label">
+                          {row.date.slice(8)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="admin-chart-foot">
+                <span>{formatShortDay(chronological[0]?.date || "")}</span>
+                <span className="admin-chart-legend">
+                  <i className="fas fa-square" /> Page views (UTC days)
+                </span>
+                <span>
+                  {formatShortDay(chronological[chronological.length - 1]?.date || "")}
+                </span>
+              </div>
+            </div>
+
+            <div className="admin-grid-2">
+              <div className="admin-card">
+                <div className="admin-card-head">
+                  <div>
+                    <h3>
+                      <i className="fas fa-fire" /> Busiest pages
+                    </h3>
+                    <p>Top public pages by all-time views.</p>
+                  </div>
+                </div>
+
+                {traffic.topPages.length === 0 ? (
+                  <div className="admin-empty">
+                    <i className="fas fa-link" /> No pages recorded yet.
+                  </div>
+                ) : (
+                  <div className="admin-page-list">
+                    {traffic.topPages.map((page, index) => {
+                      const width = Math.max(
+                        4,
+                        Math.round((page.views / maxViews) * 100)
+                      );
+                      return (
+                        <div className="admin-page-row" key={page.path}>
+                          <span className="admin-page-rank">{index + 1}</span>
+                          <div className="admin-page-copy">
+                            <code>{page.path}</code>
+                            <div className="admin-bar-track slim">
+                              <div
+                                className="admin-bar-fill cyan"
+                                style={{ width: `${width}%` }}
+                              />
+                            </div>
+                          </div>
+                          <strong>{page.views.toLocaleString("en-NG")}</strong>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="admin-card admin-table-card">
+                <div className="admin-card-head">
+                  <div>
+                    <h3>
+                      <i className="fas fa-calendar-days" /> Daily breakdown
+                    </h3>
+                    <p>Last 30 UTC days, newest first.</p>
+                  </div>
+                </div>
+                <div className="admin-table-scroll short">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Day</th>
+                        <th>Views</th>
+                        <th>Visitors</th>
+                        <th>Trend</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {daily.map((row) => (
+                        <tr key={row.date}>
+                          <td className="admin-when">{formatDay(row.date)}</td>
+                          <td>{row.views}</td>
+                          <td>{row.visitors}</td>
+                          <td style={{ width: "32%" }}>
+                            <div className="admin-bar-track slim">
+                              <div
+                                className="admin-bar-fill gold"
+                                style={{
+                                  width: `${Math.max(
+                                    row.views > 0 ? 4 : 0,
+                                    Math.round((row.views / maxViews) * 100)
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section id="shares" className="admin-section">
+        <SectionHead
+          eyebrow="Growth"
+          title="User Shares"
+          description="Every WhatsApp, Telegram and copy-link action tracked from the public site."
+          icon="fa-share-nodes"
+        />
+
+        <div className="admin-mini-grid">
+          <InsightStat
+            label="Total shares"
+            value={shareSummary.total.toLocaleString("en-NG")}
+            tone="violet"
+          />
+          <InsightStat
+            label="WhatsApp"
+            value={shareSummary.whatsapp.toLocaleString("en-NG")}
+            tone="lime"
+          />
+          <InsightStat
+            label="Telegram"
+            value={shareSummary.telegram.toLocaleString("en-NG")}
+            tone="cyan"
+          />
+          <InsightStat
+            label="Copied links"
+            value={shareSummary.copy.toLocaleString("en-NG")}
+            tone="gold"
+          />
+          <InsightStat
+            label="Shares today"
+            value={shareSummary.today.toLocaleString("en-NG")}
+            hint="since 00:00 UTC"
+            tone="pink"
+          />
+        </div>
+
+        <div className="admin-card admin-table-card">
+          <div className="admin-card-head">
+            <div>
+              <h3>
+                <i className="fas fa-paper-plane" /> Recent shares
+              </h3>
+              <p>Newest share-button taps across all platforms.</p>
+            </div>
+            <span className="admin-chip">{shares.length} shown</span>
+          </div>
+
+          {shares.length === 0 ? (
+            <div className="admin-empty">
+              <i className="fas fa-share-nodes" /> No shares recorded yet.
+            </div>
+          ) : (
+            <div className="admin-table-scroll">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Platform</th>
+                    <th>Subject</th>
+                    <th>Type</th>
+                    <th>Shared message</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shares.map((share) => (
+                    <tr key={share.id}>
+                      <td className="admin-when">
+                        {formatStamp(share.created_at)}
+                      </td>
+                      <td>
+                        <span
+                          className={`admin-platform ${platformClass(
+                            share.platform
+                          )}`}
+                        >
+                          {platformLabel(share.platform)}
+                        </span>
+                      </td>
+                      <td>{subjectLabel(share.subject)}</td>
+                      <td>{kindLabel(share.kind)}</td>
+                      <td className="admin-message">
+                        {share.message || "—"}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+          )}
+        </div>
+      </section>
 
+      <section id="comments" className="admin-section">
+        <SectionHead
+          eyebrow="Community"
+          title="User Comments"
+          description="The latest 40 comments posted across subject pages."
+          icon="fa-comments"
+        />
+
+        <div className="admin-card admin-table-card">
+          <div className="admin-card-head">
             <div>
-              <h5
-                style={{
-                  fontSize: 13,
-                  margin: "0 0 8px",
-                  color: "var(--muted)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                }}
-              >
-                Busiest Pages
-              </h5>
-              {traffic.topPages.length === 0 ? (
-                <p className="muted small">No pages recorded yet.</p>
-              ) : (
-                <table style={tableStyle}>
-                  <thead>
-                    <tr>
-                      <th style={thStyle}>Page</th>
-                      <th style={{ ...thStyle, textAlign: "right" }}>Views</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {traffic.topPages.map((page) => (
-                      <tr key={page.path}>
-                        <td
-                          style={{
-                            ...tdStyle,
-                            fontFamily: "monospace",
-                            fontSize: 12,
-                            wordBreak: "break-all",
-                          }}
-                        >
-                          {page.path}
-                        </td>
-                        <td
-                          style={{
-                            ...tdStyle,
-                            textAlign: "right",
-                            fontWeight: 700,
-                          }}
-                        >
-                          {page.views}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+              <h3>
+                <i className="fas fa-comment-dots" /> Recent comments
+              </h3>
+              <p>Newest learner feedback and discussion.</p>
             </div>
+            <span className="admin-chip">{comments.length} shown</span>
           </div>
-        )}
-      </section>
 
-      <section style={{ marginBottom: 34 }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "baseline",
-            flexWrap: "wrap",
-            gap: 8,
-            marginBottom: 12,
-          }}
-        >
-          <h4 style={{ fontSize: 15, margin: 0, color: "var(--text)" }}>
-            <i
-              className="fas fa-share-nodes"
-              style={{ marginRight: 8, color: "var(--primary)" }}
-            />
-            User Shares
-          </h4>
-          <span className="muted small">
-            Every WhatsApp, Telegram and copy-link tap
-          </span>
-        </div>
-
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
-            gap: 12,
-            marginBottom: 16,
-          }}
-        >
-          <Stat label="Total Shares" value={shareSummary.total} />
-          <Stat
-            label="WhatsApp"
-            value={shareSummary.whatsapp}
-            color="#25d366"
-          />
-          <Stat
-            label="Telegram"
-            value={shareSummary.telegram}
-            color="#229ed9"
-          />
-          <Stat label="Copied Links" value={shareSummary.copy} />
-          <Stat
-            label="Shares Today"
-            value={shareSummary.today}
-            hint="since 00:00 UTC"
-            color="var(--accent)"
-          />
-        </div>
-
-        {shares.length === 0 ? (
-          <div
-            style={{
-              ...cardStyle,
-              textAlign: "left",
-              color: "var(--muted)",
-              fontSize: 13,
-            }}
-          >
-            <i className="fas fa-info-circle" style={{ marginRight: 8 }} />
-            No shares recorded yet.
-          </div>
-        ) : (
-          <div style={{ overflowX: "auto", maxHeight: 430, overflowY: "auto" }}>
-            <table style={tableStyle}>
-              <thead>
-                <tr>
-                  <th style={thStyle}>When</th>
-                  <th style={thStyle}>Platform</th>
-                  <th style={thStyle}>Subject</th>
-                  <th style={thStyle}>Type</th>
-                  <th style={thStyle}>Shared Message</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shares.map((share) => (
-                  <tr key={share.id}>
-                    <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
-                      {formatStamp(share.created_at)}
-                    </td>
-                    <td style={tdStyle}>
-                      <span
-                        style={{
-                          color: platformColor(share.platform),
-                          fontWeight: 700,
-                          fontSize: 12,
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {platformLabel(share.platform)}
-                      </span>
-                    </td>
-                    <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
-                      {subjectLabel(share.subject)}
-                    </td>
-                    <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
-                      {kindLabel(share.kind)}
-                    </td>
-                    <td
-                      style={{
-                        ...tdStyle,
-                        fontSize: 12,
-                        color: "var(--muted)",
-                        maxWidth: 380,
-                        whiteSpace: "pre-wrap",
-                        wordBreak: "break-word",
-                      }}
-                    >
-                      {share.message || "—"}
-                    </td>
+          {comments.length === 0 ? (
+            <div className="admin-empty">
+              <i className="fas fa-comments" /> No comments have been posted yet.
+            </div>
+          ) : (
+            <div className="admin-table-scroll">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Name</th>
+                    <th>Subject</th>
+                    <th>Comment</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section style={{ marginBottom: 34 }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "baseline",
-            flexWrap: "wrap",
-            gap: 8,
-            marginBottom: 12,
-          }}
-        >
-          <h4 style={{ fontSize: 15, margin: 0, color: "var(--text)" }}>
-            <i
-              className="fas fa-comments"
-              style={{ marginRight: 8, color: "var(--primary)" }}
-            />
-            User Comments
-          </h4>
-          <span className="muted small">Latest 40 comments across all subjects</span>
+                </thead>
+                <tbody>
+                  {comments.map((comment) => (
+                    <tr key={comment.id}>
+                      <td className="admin-when">
+                        {formatStamp(comment.created_at)}
+                      </td>
+                      <td className="admin-strong">{comment.name}</td>
+                      <td>{subjectLabel(comment.subject)}</td>
+                      <td className="admin-message">{comment.message}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-
-        {comments.length === 0 ? (
-          <div
-            style={{
-              ...cardStyle,
-              textAlign: "left",
-              color: "var(--muted)",
-              fontSize: 13,
-            }}
-          >
-            <i className="fas fa-info-circle" style={{ marginRight: 8 }} />
-            No comments have been posted yet.
-          </div>
-        ) : (
-          <div style={{ overflowX: "auto", maxHeight: 430, overflowY: "auto" }}>
-            <table style={tableStyle}>
-              <thead>
-                <tr>
-                  <th style={thStyle}>When</th>
-                  <th style={thStyle}>Name</th>
-                  <th style={thStyle}>Subject</th>
-                  <th style={thStyle}>Comment</th>
-                </tr>
-              </thead>
-              <tbody>
-                {comments.map((comment) => (
-                  <tr key={comment.id}>
-                    <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
-                      {formatStamp(comment.created_at)}
-                    </td>
-                    <td style={{ ...tdStyle, fontWeight: 700, whiteSpace: "nowrap" }}>
-                      {comment.name}
-                    </td>
-                    <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
-                      {subjectLabel(comment.subject)}
-                    </td>
-                    <td
-                      style={{
-                        ...tdStyle,
-                        maxWidth: 480,
-                        whiteSpace: "pre-wrap",
-                        wordBreak: "break-word",
-                      }}
-                    >
-                      {comment.message}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </section>
     </>
   );

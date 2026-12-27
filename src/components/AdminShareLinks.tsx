@@ -1,12 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import type { SubjectSummary } from "@/lib/types";
 import { getSubjectIcon } from "@/lib/subjects";
+
+const subscribeNoop = () => () => {};
+const getBrowserOrigin = () => window.location.origin;
+const getServerOrigin = () => "";
 
 export function AdminShareLinks({ subjects }: { subjects: SubjectSummary[] }) {
   const [filter, setFilter] = useState("");
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [copiedAll, setCopiedAll] = useState(false);
+  const origin = useSyncExternalStore(
+    subscribeNoop,
+    getBrowserOrigin,
+    getServerOrigin
+  );
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -17,7 +27,13 @@ export function AdminShareLinks({ subjects }: { subjects: SubjectSummary[] }) {
     );
   }, [subjects, filter]);
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  function linkFor(slug: string): string {
+    return origin ? `${origin}/s/${slug}` : `/s/${slug}`;
+  }
+
+  function shareTextFor(s: SubjectSummary): string {
+    return `🔥 Practice JAMB & WAEC 2027 ${s.name} questions (15 questions · 5 mins) on Success Academy UTME LAB!\n\nTake the challenge here 👉 ${linkFor(s.slug)}`;
+  }
 
   async function handleCopy(slug: string, url: string) {
     try {
@@ -29,171 +45,141 @@ export function AdminShareLinks({ subjects }: { subjects: SubjectSummary[] }) {
     }
   }
 
+  async function handleCopyAll() {
+    if (!origin || filtered.length === 0) return;
+    const text = filtered
+      .map((s) => `${s.name}: ${linkFor(s.slug)}`)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedAll(true);
+      setTimeout(() => setCopiedAll(false), 1800);
+    } catch {
+      window.prompt("Copy all links:", text);
+    }
+  }
+
   return (
-    <section style={{ marginTop: 32 }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 12,
-          marginBottom: 16,
-        }}
-      >
+    <section id="share-center" className="admin-section">
+      <div className="admin-section-head">
         <div>
-          <h3 className="section-title" style={{ margin: 0 }}>
-            <i
-              className="fas fa-share-nodes"
-              style={{ marginRight: 8, color: "var(--primary)" }}
-            />
-            WhatsApp &amp; Telegram Share Links
-          </h3>
-          <p className="muted small" style={{ marginTop: 4 }}>
-            Click copy or blast any subject link directly to WhatsApp/Telegram groups.
+          <span className="admin-eyebrow">
+            <i className="fas fa-bullhorn" /> Distribution
+          </span>
+          <h2>Share Link Studio</h2>
+          <p>
+            Copy or blast any subject challenge link straight to WhatsApp,
+            Telegram groups and study communities.
           </p>
         </div>
-        <div style={{ minWidth: 220, flex: "1 1 240px", maxWidth: 360 }}>
+      </div>
+
+      <div className="admin-share-toolbar">
+        <label className="admin-search">
+          <i className="fas fa-magnifying-glass" />
+          <span className="sr-only">Filter subjects</span>
           <input
             type="text"
-            placeholder="Filter subjects…"
+            placeholder="Filter subjects or slugs…"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="nickname-input"
-            style={{
-              margin: 0,
-              textAlign: "left",
-              padding: "10px 14px",
-              fontSize: 13,
-            }}
           />
+        </label>
+        <div className="admin-share-toolbar-right">
+          <span className="admin-chip">
+            {filtered.length} of {subjects.length} subjects
+          </span>
+          <button
+            type="button"
+            onClick={handleCopyAll}
+            disabled={!origin || filtered.length === 0}
+            className="admin-btn"
+            title="Copy all filtered subject links"
+          >
+            <i className={`fas ${copiedAll ? "fa-check" : "fa-copy"}`} />
+            {copiedAll ? "All copied!" : "Copy all links"}
+          </button>
         </div>
       </div>
 
-      <div style={{ display: "grid", gap: 10 }}>
-        {filtered.map((s) => {
-          const url = `${origin}/s/${s.slug}`;
-          const isCopied = copiedSlug === s.slug;
-          const shareText = `🔥 Practice JAMB ${s.name} Past Questions (15 Questions · 5 Mins) free on UTME LAB!\n\nTake the challenge here 👉 ${url}`;
+      {filtered.length === 0 ? (
+        <div className="admin-card">
+          <div className="admin-empty">
+            <i className="fas fa-magnifying-glass" /> No subjects match “{filter}”.
+          </div>
+        </div>
+      ) : (
+        <div className="admin-share-grid">
+          {filtered.map((s) => {
+            const url = linkFor(s.slug);
+            const isCopied = copiedSlug === s.slug;
+            const shareText = shareTextFor(s);
 
-          return (
-            <div
-              key={s.slug}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-                background: "var(--card)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius)",
-                padding: "12px 16px",
-                flexWrap: "wrap",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  minWidth: 200,
-                  flex: 1,
-                }}
-              >
-                <div
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 8,
-                    background: "var(--primary-gradient)",
-                    color: "#000",
-                    display: "grid",
-                    placeItems: "center",
-                    fontSize: 16,
-                    flexShrink: 0,
-                  }}
-                >
-                  <i className={`fa-solid ${s.icon || getSubjectIcon(s.slug)}`} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{s.name}</div>
-                  <div
-                    style={{
-                      fontSize: 11,
-                      color: "var(--muted)",
-                      wordBreak: "break-all",
-                    }}
-                  >
-                    {url}
+            return (
+              <article className="admin-share-card" key={s.slug}>
+                <div className="admin-share-top">
+                  <span className="admin-share-icon">
+                    <i className={`fa-solid ${s.icon || getSubjectIcon(s.slug)}`} />
+                  </span>
+                  <div className="admin-share-title">
+                    <strong>{s.name}</strong>
+                    <code title={url}>{url}</code>
                   </div>
                 </div>
-              </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "center",
-                  flexShrink: 0,
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleCopy(s.slug, url)}
-                  className="btn-secondary"
-                  style={{ fontSize: 12, padding: "8px 14px" }}
-                  title="Copy viral link to clipboard"
-                >
-                  <i
-                    className={`fas ${isCopied ? "fa-check" : "fa-copy"}`}
-                    style={{
-                      marginRight: 6,
-                      color: isCopied ? "var(--success)" : "inherit",
-                    }}
-                  />
-                  {isCopied ? "Copied!" : "Copy Link"}
-                </button>
+                <div className="admin-share-actions">
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(s.slug, url)}
+                    className="admin-btn"
+                    title="Copy viral link to clipboard"
+                  >
+                    <i
+                      className={`fas ${isCopied ? "fa-check" : "fa-copy"}`}
+                    />
+                    {isCopied ? "Copied!" : "Copy"}
+                  </button>
 
-                <a
-                  href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-wa"
-                  style={{
-                    width: "auto",
-                    margin: 0,
-                    padding: "8px 14px",
-                    fontSize: 12,
-                  }}
-                  title="Share to WhatsApp"
-                >
-                  <i className="fab fa-whatsapp" style={{ marginRight: 6 }} /> WhatsApp
-                </a>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="admin-btn wa"
+                    title="Share to WhatsApp"
+                  >
+                    <i className="fab fa-whatsapp" /> WhatsApp
+                  </a>
 
-                <a
-                  href={`https://t.me/share/url?url=${encodeURIComponent(
-                    url
-                  )}&text=${encodeURIComponent(shareText)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-secondary"
-                  style={{
-                    fontSize: 12,
-                    padding: "8px 14px",
-                    background: "#229ed9",
-                    color: "#fff",
-                    borderColor: "transparent",
-                  }}
-                  title="Share to Telegram"
-                >
-                  <i className="fab fa-telegram" style={{ marginRight: 6 }} /> Telegram
-                </a>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+                  <a
+                    href={`https://t.me/share/url?url=${encodeURIComponent(
+                      url
+                    )}&text=${encodeURIComponent(shareText)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="admin-btn tg"
+                    title="Share to Telegram"
+                  >
+                    <i className="fab fa-telegram" /> Telegram
+                  </a>
+
+                  <a
+                    href={`/s/${s.slug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="admin-btn ghost icon-only"
+                    title="Open public subject page"
+                    aria-label={`Open ${s.name} public page`}
+                  >
+                    <i className="fas fa-arrow-up-right-from-square" />
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
+
 export default AdminShareLinks;
