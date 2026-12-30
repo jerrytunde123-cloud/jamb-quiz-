@@ -400,45 +400,77 @@ a.subject-card:hover {
   margin-bottom: 8px;
 }
 
-/* ---------- Sponsor (one quiet placement per view) ---------- */
+/* ---------- Sponsor: Jambmax.com score-dashboard placement ---------- */
 .sponsor-banner {
   margin: 0 auto 16px;
-  max-width: 440px;
+  max-width: 480px;
 }
 .sponsor-banner-link {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
+  gap: 13px;
+  padding: 14px 15px;
+  border: 1px solid rgba(245, 166, 35, 0.38);
+  border-radius: 17px;
+  background:
+    radial-gradient(90% 150% at 100% 0%, rgba(255, 107, 53, 0.16), transparent 58%),
+    linear-gradient(135deg, rgba(245, 166, 35, 0.13), var(--card) 62%);
   color: var(--text);
   text-decoration: none;
-  transition: border-color 0.18s ease, transform 0.18s ease;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 .sponsor-banner-link:hover {
   border-color: var(--primary);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px rgba(245, 166, 35, 0.14);
+  text-decoration: none;
 }
 .sponsor-banner-link:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
-.sponsor-tag {
-  flex: 0 0 auto;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 2px 7px;
+.sponsor-logo {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--primary-gradient);
+  color: #07101c;
+  font-size: 16px;
+  box-shadow: 0 8px 20px rgba(245, 166, 35, 0.28);
 }
 .sponsor-text {
   flex: 1;
   min-width: 0;
+}
+.sponsor-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+.sponsor-brand {
+  font-family: var(--font-display, "Space Grotesk", sans-serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #ffd38a;
+}
+.sponsor-tag {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border: 1px solid rgba(245, 166, 35, 0.34);
+  border-radius: 999px;
+  background: rgba(245, 166, 35, 0.1);
+  color: #ffc66d;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
 }
 .sponsor-copy,
 .sponsor-sub {
@@ -447,16 +479,70 @@ a.subject-card:hover {
 }
 .sponsor-copy {
   font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
 }
 .sponsor-sub {
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--muted);
 }
-.sponsor-arrow {
+.sponsor-cta {
   flex: 0 0 auto;
-  color: var(--primary);
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--primary-gradient);
+  color: #07101c;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(245, 166, 35, 0.22);
+}
+.sponsor-arrow {
+  font-size: 11px;
+  line-height: 1;
+}
+.arena .sponsor-banner {
+  max-width: none;
+  margin: 0;
+}
+.arena .sponsor-banner-link {
+  color: #eef2ff;
+  border-color: rgba(199, 244, 100, 0.28);
+  background:
+    radial-gradient(100% 160% at 100% 0%, rgba(46, 230, 214, 0.15), transparent 58%),
+    linear-gradient(135deg, rgba(124, 92, 255, 0.14), rgba(17, 23, 43, 0.82) 62%);
+  box-shadow: 0 14px 34px rgba(2, 6, 20, 0.35);
+}
+.arena .sponsor-banner-link:hover {
+  border-color: rgba(46, 230, 214, 0.55);
+  box-shadow: 0 18px 40px rgba(46, 230, 214, 0.12);
+}
+.arena .sponsor-brand { color: #c7f464; }
+.arena .sponsor-tag {
+  color: #c7f464;
+  border-color: rgba(199, 244, 100, 0.28);
+  background: rgba(199, 244, 100, 0.08);
+}
+.arena .sponsor-copy { color: #f4f7ff; }
+.arena .sponsor-sub { color: #aab5d8; }
+.arena .sponsor-logo {
+  background: var(--a-grad);
+  color: #06111a;
+  box-shadow: 0 8px 20px rgba(88, 105, 255, 0.32);
+}
+.arena .sponsor-cta {
+  background: var(--a-grad);
+  color: #06111a;
+  box-shadow: 0 6px 16px rgba(88, 105, 255, 0.28);
+}
+@media (max-width: 520px) {
+  .sponsor-banner-link { flex-wrap: wrap; }
+  .sponsor-cta { width: 100%; justify-content: center; padding: 10px 12px; }
 }
 
 .lb-line { display: flex; align-items: center; gap: 12px; }
