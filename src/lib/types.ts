@@ -208,3 +208,40 @@ export interface PastWeekWinner {
   total: number;
   points: number;
 }
+
+/* ---------------------- All-Subject Weekly Ranking ---------------------- */
+
+export interface SubjectWeeklyStanding {
+  rank: number;
+  nickname: string;
+  /** Slug of the subject quiz that produced the learner's best attempt. */
+  subject: string;
+  score: number;
+  total: number;
+  percent: number;
+  time_taken: number;
+  /** Wallet prize for this rank (0 outside the top 5). */
+  rewardKobo: number;
+  created_at: string;
+  isMe?: boolean;
+}
+
+export interface SubjectWeeklyRanking {
+  weekKey: string;
+  weekLabel: string;
+  startDate: string;
+  endDate: string;
+  standings: SubjectWeeklyStanding[];
+  totalPlayers: number;
+  /** The requesting nickname's standing for this week, when present. */
+  me: SubjectWeeklyStanding | null;
+  /** Rank -> wallet reward in kobo for the top finishers. */
+  rewardsKobo: number[];
+}
+
+/** Submit response for a single-subject quiz, including its weekly rank. */
+export interface SubjectSubmitResult extends SubmitResult {
+  weeklyRank: number | null;
+  weeklyPlayers: number;
+  weeklyRewardKobo: number;
+}

@@ -51,9 +51,14 @@ export default async function WeeklyPage() {
             wallet rewards and appear on everyone&apos;s dashboard.
           </p>
         </div>
-        <Link href="/mock" className="btn-primary weekly-cta">
-          <i className="fas fa-play" /> Take the Mock
-        </Link>
+        <div className="weekly-page-actions">
+          <Link href="/mock" className="btn-primary weekly-cta">
+            <i className="fas fa-play" /> Take the Mock
+          </Link>
+          <Link href="/weekly/subjects" className="btn-secondary weekly-cta">
+            <i className="fas fa-book-open-reader" /> All-Subject Ranking
+          </Link>
+        </div>
       </div>
 
       <WeeklyBoard initial={ranking} />

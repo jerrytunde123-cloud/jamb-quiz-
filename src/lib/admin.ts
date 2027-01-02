@@ -7,6 +7,7 @@
  */
 import { ensureMonetizationTables } from "./monetization";
 import { ensureMockTables } from "./weekly";
+import { ensureSubjectWeeklyTables } from "./subject-weekly";
 import { query, queryOne } from "./turso";
 
 export interface AdminPaymentRow {
@@ -133,6 +134,7 @@ export async function getAdminBusinessStats(): Promise<AdminBusinessStats> {
     await Promise.all([
       ensureMonetizationTables(),
       ensureMockTables().catch(() => {}),
+      ensureSubjectWeeklyTables().catch(() => {}),
     ]);
 
     const nowMs = Date.now();
@@ -148,6 +150,8 @@ export async function getAdminBusinessStats(): Promise<AdminBusinessStats> {
       mockTotals,
       rewardTotals,
       recentPayouts,
+      subjectRewardTotals,
+      recentSubjectPayouts,
       recentPayments,
       recentLearners,
     ] = await Promise.all([
@@ -247,6 +251,22 @@ export async function getAdminBusinessStats(): Promise<AdminBusinessStats> {
           ORDER BY created_at DESC, week_key DESC, rank ASC
           LIMIT 6`
       ),
+      queryOne<{ total: number; c: number }>(
+        `SELECT COALESCE(SUM(amount_kobo), 0) AS total, COUNT(*) AS c
+           FROM subject_weekly_reward_payouts`
+      ),
+      query<{
+        week_key: string;
+        rank: number;
+        nickname: string;
+        amount_kobo: number;
+        created_at: string;
+      }>(
+        `SELECT week_key, rank, nickname, amount_kobo, created_at
+           FROM subject_weekly_reward_payouts
+          ORDER BY created_at DESC, week_key DESC, rank ASC
+          LIMIT 6`
+      ),
       query<{
         reference: string;
         user_id: string;
@@ -290,6 +310,11 @@ export async function getAdminBusinessStats(): Promise<AdminBusinessStats> {
 
     const totalPayments = n(paymentTotals?.total_count);
     const successPayments = n(paymentTotals?.success_count);
+    const recentRewardPayouts = [...recentPayouts, ...recentSubjectPayouts]
+      .sort((a, b) =>
+        String(b.created_at || "").localeCompare(String(a.created_at || ""))
+      )
+      .slice(0, 6);
     let paystackCollectedKobo = 0;
     let testCollectedKobo = 0;
     let paystackSuccessCount = 0;
@@ -358,9 +383,10 @@ export async function getAdminBusinessStats(): Promise<AdminBusinessStats> {
         week: n(mockTotals?.week),
       },
       rewards: {
-        totalPaidKobo: n(rewardTotals?.total),
-        payoutCount: n(rewardTotals?.c),
-        recent: recentPayouts.map((row) => ({
+        totalPaidKobo:
+          n(rewardTotals?.total) + n(subjectRewardTotals?.total),
+        payoutCount: n(rewardTotals?.c) + n(subjectRewardTotals?.c),
+        recent: recentRewardPayouts.map((row) => ({
           weekKey: String(row.week_key || ""),
           rank: n(row.rank),
           nickname: String(row.nickname || "Guest"),

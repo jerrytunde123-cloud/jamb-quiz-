@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { submitQuiz } from "@/lib/quiz";
-import { syncUserNickname } from "@/lib/monetization";
+import {
+  processPendingSubjectWeeklyRewards,
+  syncUserNickname,
+} from "@/lib/monetization";
 import { resolveRequestUserId, withUserCookie } from "@/lib/request-user";
 
 export const dynamic = "force-dynamic";
@@ -35,8 +38,13 @@ export async function POST(req: Request) {
   }
   try {
     await syncUserNickname(userId, body.nickname);
-  } catch {
-    /* nickname sync is best-effort */
+    // Idempotently pay any completed all-subject week's top-five wallets.
+    await processPendingSubjectWeeklyRewards();
+  } catch (err) {
+    console.warn(
+      "[rewards] subject weekly post-submit processing failed:",
+      err instanceof Error ? err.message : err
+    );
   }
   return withUserCookie(NextResponse.json(result), userId);
 }

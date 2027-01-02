@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocalStorage } from "@/lib/use-local-storage";
-import type { WeeklyStanding } from "@/lib/types";
+import type { SubjectWeeklyStanding, WeeklyStanding } from "@/lib/types";
 import { WeeklyDashboard } from "./WeeklyRanking";
+import { SubjectWeeklyDashboard } from "./SubjectWeeklyRanking";
 import { getSubjectIcon } from "@/lib/subjects";
 import { useRecentSlugs, addRecentSubject, MAX_RECENTS } from "@/lib/recents";
 import {
@@ -34,11 +35,17 @@ export function Home({
   weeklyTop = [],
   weeklyWeekLabel = "",
   weeklyTotalPlayers = 0,
+  subjectWeeklyTop = [],
+  subjectWeeklyWeekLabel = "",
+  subjectWeeklyTotalPlayers = 0,
 }: {
   subjects: SubjectRow[];
   weeklyTop?: WeeklyStanding[];
   weeklyWeekLabel?: string;
   weeklyTotalPlayers?: number;
+  subjectWeeklyTop?: SubjectWeeklyStanding[];
+  subjectWeeklyWeekLabel?: string;
+  subjectWeeklyTotalPlayers?: number;
 }) {
   const mounted = useMounted();
   const router = useRouter();
@@ -326,8 +333,14 @@ export function Home({
           </div>
         </section>
 
+        <SubjectWeeklyDashboard
+          initialTop={subjectWeeklyTop}
+          weekLabel={subjectWeeklyWeekLabel}
+          totalPlayers={subjectWeeklyTotalPlayers}
+        />
+
         {/* JAMB EXAM ASSISTANCE PANEL */}
-        <section className="assistance-panel">
+        <section id="jamb-assistance" className="assistance-panel">
           <div className="assist-content">
             <div className="assist-eyebrow">
               <i className="fas fa-graduation-cap" /> SUCCESS ACADEMY · UTME LAB
@@ -351,6 +364,14 @@ export function Home({
                 rel="noopener noreferrer"
               >
                 <i className="fas fa-globe" /> Visit utmelab.com
+              </a>
+              <a
+                className="assist-btn jambmax"
+                href="https://jambmax.com"
+                target="_blank"
+                rel="noopener noreferrer sponsored"
+              >
+                <i className="fas fa-bolt" /> Jambmax.com (JAMB Expo Runz)
               </a>
               <a
                 className="assist-btn wa"

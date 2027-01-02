@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { PublicPassage, PublicQuestion, SubmitResult } from "@/lib/types";
+import type { PublicPassage, PublicQuestion, SubjectSubmitResult } from "@/lib/types";
+import { formatNaira } from "@/lib/monetization-shared";
 import { useLocalStorage } from "@/lib/use-local-storage";
 import { addRecentSubject } from "@/lib/recents";
 import {
@@ -65,7 +66,7 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [remaining, setRemaining] = useState(300);
-  const [result, setResult] = useState<SubmitResult | null>(null);
+  const [result, setResult] = useState<SubjectSubmitResult | null>(null);
   const [resultTab, setResultTab] = useState<"review" | "leaderboard" | "comments">("review");
   const [bestInfo, setBestInfo] = useState<{ isNew: boolean; prev: number } | null>(null);
   const [nickname] = useLocalStorage("nickname");
@@ -252,7 +253,7 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
             playFinishSound();
           }
         }
-        setResult(data as SubmitResult);
+        setResult(data as SubjectSubmitResult);
         setPhase("done");
       } catch (e) {
         setError(e instanceof Error ? e.message : "Could not submit your answers.");
@@ -469,6 +470,27 @@ export function Quiz({ slug, name, challenger, challengeScore, autoStart }: Prop
             )}
           </div>
         </div>
+
+        {result.weeklyRank != null && (
+          <div
+            className={`subject-weekly-rank-note ${
+              result.weeklyRewardKobo > 0 ? "is-reward" : ""
+            }`}
+          >
+            <span>
+              <i className="fas fa-ranking-star" /> All-subject weekly rank{" "}
+              <strong>#{result.weeklyRank}</strong> of {result.weeklyPlayers}
+            </span>
+            {result.weeklyRewardKobo > 0 && (
+              <span className="subject-weekly-rank-prize">
+                <i className="fas fa-wallet" />{" "}
+                {formatNaira(result.weeklyRewardKobo)} reward if the week ends
+                here
+              </span>
+            )}
+            <Link href="/weekly/subjects">View board →</Link>
+          </div>
+        )}
 
         <div className="share-score-box">
           <p className="share-score-lead">Challenge your study group &amp; friends</p>

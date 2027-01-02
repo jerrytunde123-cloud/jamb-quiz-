@@ -38,6 +38,7 @@ async function main() {
   const money = await import("../src/lib/monetization");
   const shared = await import("../src/lib/monetization-shared");
   const weekly = await import("../src/lib/weekly");
+  const subjectWeekly = await import("../src/lib/subject-weekly");
 
   // Apply the real schema so tests catch SQL drift too.
   const schema = readFileSync(path.join(process.cwd(), "db", "schema.sql"), "utf8");
@@ -361,6 +362,103 @@ async function main() {
   );
   const payout3 = await money.processPendingWeeklyRewards();
   check(payout3.paid === 0, "Current (unfinished) week is not paid out");
+
+  console.log("\nAll-subject weekly ranking wallet rewards");
+  const subjectWeek = "2026-03-09";
+  check(subjectWeek < currentWeek, "Subject fixture week is in the past");
+  const userD = "u_test_user_d";
+  const userE = "u_test_user_e";
+  const userF = "u_test_user_f";
+  await money.ensureUser(userD, "Fourth Place");
+  await money.ensureUser(userE, "Fifth Place");
+  await money.ensureUser(userF, "Sixth Place");
+  const attemptRows: Array<[string, string, string, number, number, number]> = [
+    ["Scholar One", userA, "use-of-english", 14, 15, 200],
+    ["Scholar One", userA, "mathematics", 10, 15, 100],
+    ["Scholar Two", userB, "mathematics", 14, 15, 150],
+    ["Third Place", winner3, "physics", 13, 15, 300],
+    ["Fourth Place", userD, "chemistry", 12, 15, 320],
+    ["Fifth Place", userE, "biology", 11, 15, 340],
+    ["Sixth Place", userF, "government", 10, 15, 360],
+  ];
+  for (const [nick, uid, subject, score, total, time] of attemptRows) {
+    await run(
+      `INSERT INTO attempts (subject, score, total, time_taken, nickname, user_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [subject, score, total, time, nick, uid, `${subjectWeek} 10:00:00`]
+    );
+  }
+  const subjectStandings =
+    await subjectWeekly.refreshSubjectWeeklyAwards(subjectWeek);
+  check(subjectStandings.length === 6, "All-subject week ranks all six players");
+  check(
+    subjectStandings[0].nickname === "Scholar Two" &&
+      subjectStandings[0].subject === "mathematics",
+    "Faster tied percentage ranks first on the all-subject board"
+  );
+  check(
+    subjectStandings[1].nickname === "Scholar One" &&
+      subjectStandings[1].subject === "use-of-english" &&
+      subjectStandings[1].score === 14,
+    "Learner's best subject attempt of the week counts once"
+  );
+  check(
+    subjectStandings.slice(0, 5).map((row) => row.rewardKobo).join(",") ===
+      "10000,10000,10000,5000,5000",
+    "All-subject rewards are ₦100 x3 and ₦50 x2"
+  );
+  check(
+    subjectStandings[5].rewardKobo === 0,
+    "Sixth place gets no all-subject reward"
+  );
+  const subjectBalanceA = await money.getWalletBalanceKobo(userA);
+  const subjectBalanceB = await money.getWalletBalanceKobo(userB);
+  const subjectBalanceC = await money.getWalletBalanceKobo(winner3);
+  const subjectBalanceD = await money.getWalletBalanceKobo(userD);
+  const subjectBalanceE = await money.getWalletBalanceKobo(userE);
+  const subjectBalanceF = await money.getWalletBalanceKobo(userF);
+  const subjectPayout1 = await money.processPendingSubjectWeeklyRewards();
+  check(subjectPayout1.paid === 5, "Pays all five all-subject weekly rewards");
+  check(
+    (await money.getWalletBalanceKobo(userA)) === subjectBalanceA + 10_000 &&
+      (await money.getWalletBalanceKobo(userB)) === subjectBalanceB + 10_000 &&
+      (await money.getWalletBalanceKobo(winner3)) === subjectBalanceC + 10_000,
+    "All-subject 1st–3rd each get ₦100"
+  );
+  check(
+    (await money.getWalletBalanceKobo(userD)) === subjectBalanceD + 5_000 &&
+      (await money.getWalletBalanceKobo(userE)) === subjectBalanceE + 5_000,
+    "All-subject 4th–5th each get ₦50"
+  );
+  check(
+    (await money.getWalletBalanceKobo(userF)) === subjectBalanceF,
+    "All-subject 6th place wallet is unchanged"
+  );
+  const subjectPayout2 = await money.processPendingSubjectWeeklyRewards();
+  check(subjectPayout2.paid === 0, "Second all-subject payout run pays nothing");
+  const subjectPayouts = await query<{ rank: number; amount_kobo: number }>(
+    `SELECT rank, amount_kobo FROM subject_weekly_reward_payouts
+      WHERE week_key = ? ORDER BY rank`,
+    [subjectWeek]
+  );
+  check(
+    subjectPayouts.length === 5 &&
+      subjectPayouts[0].amount_kobo === 10_000 &&
+      subjectPayouts[4].amount_kobo === 5_000,
+    "All-subject payout ledger records five ranked rewards"
+  );
+  await run(
+    `INSERT INTO subject_weekly_awards
+       (week_key, rank, nickname, nickname_key, subject, score, total, time_taken, reward_kobo)
+     VALUES (?, 1, 'Current Subject Leader', 'current subject leader',
+             'use-of-english', 15, 15, 100, 10000)`,
+    [currentWeek]
+  );
+  const subjectPayout3 = await money.processPendingSubjectWeeklyRewards();
+  check(
+    subjectPayout3.paid === 0,
+    "Current (unfinished) all-subject week is not paid out"
+  );
 
   // Webhook signature check.
   const secret = "sk_test_dummy";

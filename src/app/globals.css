@@ -173,6 +173,12 @@ a.subject-card:hover {
   background: linear-gradient(135deg, rgba(245,166,35,0.10), rgba(37,211,102,0.06));
   border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: 0 8px 28px rgba(0,0,0,0.25);
+  scroll-margin-top: 84px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.assistance-panel:target {
+  border-color: var(--primary);
+  box-shadow: 0 8px 34px rgba(245, 166, 35, 0.28);
 }
 .assist-content { display: flex; flex-direction: column; gap: 10px; }
 .assist-eyebrow {
@@ -4522,4 +4528,227 @@ body.arena-quiz-active .arena {
   .admin-person-row { flex-wrap: wrap; }
   .admin-person-meta { width: 100%; justify-content: flex-start; padding-left: 44px; }
   .admin-chart-legend { display: none; }
+}
+
+/* ---------- All-subject weekly ranking ---------------------------------- */
+.assist-btn.jambmax {
+  background: linear-gradient(135deg, #1b1508, #2a1f0a);
+  color: #ffd38a;
+  border: 1px solid rgba(245, 166, 35, 0.5);
+  box-shadow: 0 6px 18px rgba(245, 166, 35, 0.14);
+}
+.assist-btn.jambmax i { color: #f5a623; }
+
+.weekly-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.arena .weekly-page-actions {
+  width: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.arena .weekly-page-actions .weekly-cta { width: 100%; }
+
+.subject-weekly-dashboard {
+  margin-top: 26px;
+  margin-bottom: 0;
+}
+.subject-weekly-list {
+  display: grid;
+  gap: 7px;
+}
+.subject-weekly-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid rgba(148, 163, 255, 0.16);
+  border-radius: 16px;
+  background: rgba(8, 12, 26, 0.52);
+  color: #eef2ff;
+  min-width: 0;
+}
+.subject-weekly-row.is-compact {
+  padding: 8px 9px;
+  border-radius: 14px;
+}
+.subject-weekly-row.top-1 {
+  border-color: rgba(199, 244, 100, 0.42);
+  background:
+    radial-gradient(90% 140% at 0% 0%, rgba(199, 244, 100, 0.13), transparent 60%),
+    rgba(8, 12, 26, 0.58);
+}
+.subject-weekly-row.top-2 {
+  border-color: rgba(180, 200, 255, 0.32);
+}
+.subject-weekly-row.top-3 {
+  border-color: rgba(255, 160, 120, 0.3);
+}
+.subject-weekly-row.lb-row-me {
+  box-shadow: 0 0 0 1px #2ee6d6 inset;
+}
+.subject-weekly-rank {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(148, 163, 255, 0.1);
+  font-size: 12px;
+  font-weight: 800;
+  color: #dfe6ff;
+}
+.subject-weekly-row.top-1 .subject-weekly-rank {
+  background: rgba(199, 244, 100, 0.16);
+  color: #c7f464;
+}
+.subject-weekly-row.top-2 .subject-weekly-rank {
+  background: rgba(180, 200, 255, 0.14);
+  color: #c9d7ff;
+}
+.subject-weekly-row.top-3 .subject-weekly-rank {
+  background: rgba(255, 160, 120, 0.14);
+  color: #ffc3a6;
+}
+.subject-weekly-avatar {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2c3a68, #1a2342);
+  color: #e9edff;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.subject-weekly-row.top-1 .subject-weekly-avatar {
+  background: var(--a-grad-lime);
+  color: #06111a;
+}
+.subject-weekly-row.top-2 .subject-weekly-avatar {
+  background: linear-gradient(135deg, #e6eeff, #93a8ff);
+  color: #101833;
+}
+.subject-weekly-row.top-3 .subject-weekly-avatar {
+  background: linear-gradient(135deg, #ffc59b, #ff8a7a);
+  color: #2a1208;
+}
+.subject-weekly-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.subject-weekly-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f3f6ff;
+}
+.subject-weekly-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  color: #98a5ca;
+}
+.subject-weekly-score {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 800;
+  color: #c7f464;
+  white-space: nowrap;
+}
+.subject-weekly-score small {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #8f9cc1;
+}
+.subject-weekly-reward {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: rgba(199, 244, 100, 0.14);
+  border: 1px solid rgba(199, 244, 100, 0.3);
+  color: #d9ff8b;
+  font-size: 9.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.subject-weekly-reward i { font-size: 8px; }
+.subject-weekly-reward.empty {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #66739a;
+}
+
+/* Compact rank note on the single-subject quiz result (light page theme). */
+.subject-weekly-rank-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px 12px;
+  flex-wrap: wrap;
+  margin: 12px auto 4px;
+  max-width: 560px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+.subject-weekly-rank-note i { color: var(--primary); }
+.subject-weekly-rank-note strong { color: var(--text); font-weight: 800; }
+.subject-weekly-rank-note a {
+  color: var(--primary);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.subject-weekly-rank-note.is-reward {
+  border-color: rgba(245, 166, 35, 0.45);
+  background: linear-gradient(
+    135deg,
+    rgba(245, 166, 35, 0.1),
+    var(--card)
+  );
+}
+.subject-weekly-rank-prize {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--success);
+  font-weight: 700;
+}
+.subject-weekly-rank-prize i { color: var(--success); }
+
+@media (max-width: 520px) {
+  .subject-weekly-row {
+    flex-wrap: wrap;
+    gap: 6px 7px;
+  }
+  .subject-weekly-who { flex-basis: calc(100% - 80px); }
+  .subject-weekly-score { margin-left: 37px; }
+  .subject-weekly-reward { margin-left: auto; }
+  .subject-weekly-row.is-compact .subject-weekly-sub { font-size: 9px; }
 }

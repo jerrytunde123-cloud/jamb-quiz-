@@ -22,8 +22,16 @@ export const PLAN_PRICE_KOBO: Record<PlanKind, number> = {
 
 export const WELCOME_BONUS_KOBO = 15_000; // ₦150 for every new learner
 
-/** Weekly ranking wallet prizes: 1st ₦300, 2nd ₦200, 3rd ₦100. */
+/** Weekly mock ranking wallet prizes: 1st ₦300, 2nd ₦200, 3rd ₦100. */
 export const WEEKLY_WALLET_REWARDS_KOBO = [30_000, 20_000, 10_000] as const;
+
+/**
+ * All-subject weekly ranking wallet prizes:
+ * 1st–3rd ₦100 each, 4th–5th ₦50 each.
+ */
+export const SUBJECT_WEEKLY_WALLET_REWARDS_KOBO = [
+  10_000, 10_000, 10_000, 5_000, 5_000,
+] as const;
 
 export const TOPUP_MIN_KOBO = 10_000; // ₦100
 export const TOPUP_MAX_KOBO = 100_000_000; // ₦1,000,000

@@ -22,10 +22,15 @@ import {
   normalizeNicknameKey,
 } from "./weekly";
 import {
+  ensureSubjectWeeklyTables,
+  getSubjectWeekBounds,
+} from "./subject-weekly";
+import {
   PLAN_DURATION_DAYS,
   PLAN_META,
   PLAN_PRICE_KOBO,
   PAYMENT_PURPOSES,
+  SUBJECT_WEEKLY_WALLET_REWARDS_KOBO,
   TOPUP_MAX_KOBO,
   TOPUP_MIN_KOBO,
   WELCOME_BONUS_KOBO,
@@ -45,6 +50,7 @@ export {
   PLAN_DURATION_DAYS,
   PLAN_META,
   PLAN_PRICE_KOBO,
+  SUBJECT_WEEKLY_WALLET_REWARDS_KOBO,
   TOPUP_MAX_KOBO,
   TOPUP_MIN_KOBO,
   WELCOME_BONUS_KOBO,
@@ -780,6 +786,148 @@ export async function processPendingWeeklyRewards(
   return { paid };
 }
 
+/* ---------------------- All-subject weekly rewards ---------------------- */
+
+interface SubjectWeeklyAwardRow {
+  week_key: string;
+  rank: number;
+  nickname: string;
+  nickname_key: string;
+  subject: string;
+}
+
+async function resolveSubjectRewardUserId(
+  weekKey: string,
+  nicknameKey: string
+): Promise<string | null> {
+  const { start, end } = getSubjectWeekBounds(weekKey);
+  // Prefer the learner account that actually submitted the best subject quiz.
+  const attempt = await queryOne<{ user_id: string }>(
+    `SELECT user_id
+       FROM attempts
+      WHERE created_at >= ? AND created_at < ?
+        AND LOWER(TRIM(nickname)) = ?
+        AND user_id IS NOT NULL AND user_id <> ''
+      ORDER BY (score * 1.0 / CASE WHEN total > 0 THEN total ELSE 1 END) DESC,
+               time_taken ASC, created_at ASC, id ASC
+      LIMIT 1`,
+    [start, end, nicknameKey]
+  );
+  if (attempt?.user_id) {
+    const owner = await queryOne<{ id: string }>(
+      `SELECT id FROM users WHERE id = ?`,
+      [attempt.user_id]
+    );
+    if (owner) return owner.id;
+  }
+
+  // Fallback: the earliest learner who claimed that nickname.
+  const canonical = await queryOne<{ id: string }>(
+    `SELECT id FROM users
+      WHERE nickname_key = ? AND nickname_key <> ''
+      ORDER BY created_at ASC, id ASC
+      LIMIT 1`,
+    [nicknameKey]
+  );
+  return canonical?.id ?? null;
+}
+
+/**
+ * Pay the top 5 of every completed all-subject week: 1st–3rd ₦100 each,
+ * 4th–5th ₦50 each. Separate tables and ledger references keep this
+ * independent of the 4-subject mock weekly rewards. Idempotent.
+ */
+export async function processPendingSubjectWeeklyRewards(
+  maxWeeks = 12
+): Promise<{ paid: number }> {
+  await ensureMonetizationTables();
+  try {
+    await ensureSubjectWeeklyTables();
+  } catch (err) {
+    console.warn(
+      "[rewards] subject weekly tables unavailable:",
+      err instanceof Error ? err.message : err
+    );
+    return { paid: 0 };
+  }
+
+  const currentWeek = getWeekKey();
+  const weeks = await query<{ week_key: string }>(
+    `SELECT DISTINCT week_key
+       FROM subject_weekly_awards
+      WHERE week_key < ?
+      ORDER BY week_key DESC
+      LIMIT ?`,
+    [currentWeek, Math.min(Math.max(maxWeeks, 1), 52)]
+  );
+
+  let paid = 0;
+  for (const { week_key: weekKey } of weeks) {
+    const awards = await query<SubjectWeeklyAwardRow>(
+      `SELECT week_key, rank, nickname, nickname_key, subject
+         FROM subject_weekly_awards
+        WHERE week_key = ? AND rank <= ?
+        ORDER BY rank ASC`,
+      [weekKey, SUBJECT_WEEKLY_WALLET_REWARDS_KOBO.length]
+    );
+
+    for (const award of awards) {
+      const rank = Number(award.rank);
+      const amountKobo = SUBJECT_WEEKLY_WALLET_REWARDS_KOBO[rank - 1];
+      if (!amountKobo) continue;
+
+      const already = await queryOne<{ rank: number }>(
+        `SELECT rank FROM subject_weekly_reward_payouts
+          WHERE week_key = ? AND rank = ?`,
+        [weekKey, rank]
+      );
+      if (already) continue;
+
+      const nicknameKey =
+        String(award.nickname_key || "") ||
+        normalizeNicknameKey(String(award.nickname || ""));
+      if (!nicknameKey) continue;
+
+      const userId = await resolveSubjectRewardUserId(weekKey, nicknameKey);
+      if (!userId) continue;
+
+      await ensureWallet(userId);
+      const reference = `subject_weekly_reward:${weekKey}:${rank}`;
+      const credited = await creditWallet(
+        userId,
+        amountKobo,
+        "subject_weekly_reward",
+        reference,
+        `All-subject weekly ranking #${rank} wallet reward (${weekKey})`,
+        JSON.stringify({
+          weekKey,
+          rank,
+          nickname: String(award.nickname || ""),
+          subject: String(award.subject || ""),
+        })
+      );
+
+      await run(
+        `INSERT INTO subject_weekly_reward_payouts
+           (week_key, rank, user_id, nickname, nickname_key, amount_kobo, reference, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+         ON CONFLICT(week_key, rank) DO NOTHING`,
+        [
+          weekKey,
+          rank,
+          userId,
+          String(award.nickname || ""),
+          nicknameKey,
+          amountKobo,
+          reference,
+        ]
+      );
+      if (credited) paid++;
+    }
+  }
+  return { paid };
+}
+
 /* ---------------------------- Account profile ---------------------------- */
 
 export async function getAccountProfile(
@@ -794,6 +942,14 @@ export async function getAccountProfile(
   } catch (err) {
     console.warn(
       "[account] weekly reward processing failed:",
+      err instanceof Error ? err.message : err
+    );
+  }
+  try {
+    await processPendingSubjectWeeklyRewards();
+  } catch (err) {
+    console.warn(
+      "[account] subject weekly reward processing failed:",
       err instanceof Error ? err.message : err
     );
   }

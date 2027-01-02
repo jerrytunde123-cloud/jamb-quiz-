@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getSubjects } from "@/lib/quiz";
 import { getWeeklyTopThree } from "@/lib/weekly";
+import { getSubjectWeeklyTopFive } from "@/lib/subject-weekly";
 import { Home } from "@/components/Home";
 import { WhatsAppChannelLink } from "@/components/WhatsAppChannelLink";
 import { WalletChip } from "@/components/WalletChip";
@@ -21,9 +22,10 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const [subjects, weekly] = await Promise.all([
+  const [subjects, weekly, subjectWeekly] = await Promise.all([
     getSubjects(),
     getWeeklyTopThree(),
+    getSubjectWeeklyTopFive(),
   ]);
 
   return (
@@ -60,6 +62,9 @@ export default async function Page() {
           <Link href="/weekly" className="contact-link">
             <i className="fas fa-trophy" /> Weekly
           </Link>
+          <a href="#jamb-assistance" className="contact-link">
+            <i className="fas fa-graduation-cap" /> JAMB Assist
+          </a>
           <a
             href="https://t.me/Officialkingjay1"
             target="_blank"
@@ -76,6 +81,9 @@ export default async function Page() {
         weeklyTop={weekly.top}
         weeklyWeekLabel={weekly.weekLabel}
         weeklyTotalPlayers={weekly.totalPlayers}
+        subjectWeeklyTop={subjectWeekly.top}
+        subjectWeeklyWeekLabel={subjectWeekly.weekLabel}
+        subjectWeeklyTotalPlayers={subjectWeekly.totalPlayers}
       />
 
       <footer className="site-footer">

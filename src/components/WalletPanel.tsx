@@ -482,7 +482,11 @@ export function WalletPanel({
         </div>
         <p className="wallet-card-desc">
           Finish in the top 3 of the weekly 4-subject mock ranking and win wallet
-          cash automatically — paid once each week when the week ends.
+          cash automatically — paid once each week when the week ends. The{" "}
+          <Link href="/weekly/subjects" className="wallet-inline-link">
+            all-subject weekly ranking
+          </Link>{" "}
+          also pays ₦100 each to 1st–3rd and ₦50 each to 4th–5th.
         </p>
         <div className="wallet-reward-podium">
           {WEEKLY_WALLET_REWARDS_KOBO.map((amount, index) => (

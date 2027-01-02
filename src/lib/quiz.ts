@@ -26,6 +26,10 @@ import {
   refreshWeeklyAwards,
 } from "./weekly";
 import {
+  computeSubjectWeekStandings,
+  refreshSubjectWeeklyAwards,
+} from "./subject-weekly";
+import {
   MAX_OPTIONS,
   type Attempt,
   type BankVersionInfo,
@@ -38,8 +42,9 @@ import {
   type PublicPassage,
   type PublicQuestion,
   type QuizPayload,
+  type SubjectSubmitResult,
   type SubjectSummary,
-  type SubmitResult,
+  type SubjectWeeklyStanding,
   type WeeklyStanding,
 } from "./types";
 
@@ -230,7 +235,7 @@ export async function submitQuiz(input: {
   nickname?: string;
   timeTaken?: number;
   userId?: string | null;
-}): Promise<SubmitResult | { error: string }> {
+}): Promise<SubjectSubmitResult | { error: string }> {
   const { quizId } = input;
   if (!quizId) return { error: "Missing quizId" };
 
@@ -303,6 +308,28 @@ export async function submitQuiz(input: {
     },
   ]);
 
+  // Refresh the separate all-subject weekly board so every subject quiz can
+  // rank the learner and completed weeks keep their top-five snapshot.
+  const weekKey = getWeekKey();
+  let subjectStandings: SubjectWeeklyStanding[] = [];
+  try {
+    subjectStandings = await refreshSubjectWeeklyAwards(weekKey);
+  } catch (err) {
+    console.warn(
+      "[subject-weekly] could not refresh awards:",
+      err instanceof Error ? err.message : err
+    );
+    try {
+      subjectStandings = await computeSubjectWeekStandings(weekKey);
+    } catch {
+      subjectStandings = [];
+    }
+  }
+  const myKey = normalizeNicknameKey(nickname);
+  const myStanding = subjectStandings.find(
+    (row) => normalizeNicknameKey(row.nickname) === myKey
+  );
+
   return {
     score,
     total: ids.length,
@@ -310,6 +337,9 @@ export async function submitQuiz(input: {
     timeTaken,
     answers,
     chosen,
+    weeklyRank: myStanding?.rank ?? null,
+    weeklyPlayers: subjectStandings.length,
+    weeklyRewardKobo: myStanding?.rewardKobo ?? 0,
   };
 }
 
